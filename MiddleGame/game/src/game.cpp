@@ -68,10 +68,10 @@ namespace middle{
 		mouseState.mouseXZ_PlaneVelocity = (nextXZ_PlanePos - previousXZ_PlanePos) / inputState.frameTime;
 	}
 
-	void sortSystems(std::vector<std::unique_ptr<middle::MiddleGameplaySystem>>& systems) {
-		std::vector<std::unique_ptr<middle::MiddleGameplaySystem>>tempVec;
+	void sortSystems(std::vector<std::shared_ptr<middle::MiddleGameplaySystem>>& systems) {
+		std::vector<std::shared_ptr<middle::MiddleGameplaySystem>>tempVec;
 		for (auto& s : systems) {
-			tempVec.push_back(std::move(s));
+			tempVec.push_back(s);
 		}
 		systems.clear();
 		for (int i = 0; i <= middle::updatePriorityMax; ++i) {
@@ -104,25 +104,25 @@ namespace middle{
 			sysptr->init(gameState);
 
 			if (sysptr->systemUpdateType == SystemUpdateType::CACHE) {
-				gameState->componentCacheSystem = std::move(sysptr);
+				gameState->componentCacheSystem = sysptr;
 			}
 			else if (sysptr->systemUpdateType == SystemUpdateType::INITFRAME) {
-				gameState->engineSystemInitFrame.push_back(std::move(sysptr));
+				gameState->engineSystemInitFrame.push_back(sysptr);
 			}
 			else if (sysptr->systemUpdateType == SystemUpdateType::PREFRAME) {
-				gameState->engineSystemsFrameStart.push_back(std::move(sysptr));
+				gameState->engineSystemsFrameStart.push_back(sysptr);
 			}
 			else if (sysptr->systemUpdateType == SystemUpdateType::GAMEPLAY_MIDFRAME) {
-				gameState->gameplaySystems[name] = std::move(sysptr);
+				gameState->gameplaySystems[name] = sysptr;
 			}
 			else if (sysptr->systemUpdateType == SystemUpdateType::GAMEPLAY_POSTFRAME) {
-				gameState->gameplaySystemsPostFrame[name] = std::move(sysptr);
+				gameState->gameplaySystemsPostFrame[name] = sysptr;
 			}
 			else if (sysptr->systemUpdateType == SystemUpdateType::POSTFRAME) {
-				gameState->enginePostFrameSystems.push_back(std::move(sysptr));
+				gameState->enginePostFrameSystems.push_back(sysptr);
 			}
 			else if (sysptr->systemUpdateType == SystemUpdateType::RENDERING) {
-				gameState->engineRendererSystems.push_back(std::move(sysptr));
+				gameState->engineRendererSystems.push_back(sysptr);
 			}
 
 		}
@@ -135,7 +135,7 @@ namespace middle{
 		gameState->systemsRegistered = true;
 	}
 
-	void updateSystems(GameState* gameState, const std::vector<std::unique_ptr<MiddleGameplaySystem>>& systems) {
+	void updateSystems(GameState* gameState, const std::vector<std::shared_ptr<MiddleGameplaySystem>>& systems) {
 		for (auto& system : systems) {
 			if (gameState->middleState.applicationMode == ApplicationMode::GAME_MODE
 				&& system->systemModeType == SystemModeType::EDITOR) {
@@ -193,7 +193,7 @@ namespace middle{
 		}
 	}
 
-	void updateGameplaySystems(middle::GameState* gameState, std::unordered_map<std::string, std::unique_ptr<MiddleGameplaySystem>>& systemMap) {
+	void updateGameplaySystems(middle::GameState* gameState, std::unordered_map<std::string, std::shared_ptr<MiddleGameplaySystem>>& systemMap) {
 		auto sysRefIt = cache->begin<components::SystemReference>();
 		for (middle::Id id : cache->relevantIdVector) {
 			auto sysRef = *sysRefIt;
@@ -302,6 +302,7 @@ extern "C" {
 		if (inputState.closeGame) {
 			closeGame(gameState.get());
 			gameState.reset();
+			gameStateInitialized = false;
 			return;
 		}
 
@@ -356,6 +357,7 @@ void closeGame(middle::GameState* gameState)
 {
 	saveEditorState(gameState);
 	resetScene(gameState);
+	cacheUpdate(gameState);
 }
 
 

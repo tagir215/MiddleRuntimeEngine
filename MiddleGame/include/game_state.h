@@ -151,13 +151,13 @@ namespace middle {
 		std::array<Id, MAX_SHAPE_COUNT>ids;
 		std::array<MiddleMan, MAX_SHAPE_COUNT>shapes;
 		// systems
-		std::unique_ptr<MiddleGameplaySystem>componentCacheSystem;
-		std::unordered_map<std::string, std::unique_ptr<MiddleGameplaySystem>> gameplaySystems;
-		std::unordered_map<std::string, std::unique_ptr<MiddleGameplaySystem>> gameplaySystemsPostFrame;
-		std::vector<std::unique_ptr<MiddleGameplaySystem>> engineSystemInitFrame;
-		std::vector<std::unique_ptr<MiddleGameplaySystem>> engineSystemsFrameStart;
-		std::vector<std::unique_ptr<MiddleGameplaySystem>> enginePostFrameSystems;
-		std::vector<std::unique_ptr<MiddleGameplaySystem>> engineRendererSystems;
+		std::shared_ptr<MiddleGameplaySystem>componentCacheSystem;
+		std::unordered_map<std::string, std::shared_ptr<MiddleGameplaySystem>> gameplaySystems;
+		std::unordered_map<std::string, std::shared_ptr<MiddleGameplaySystem>> gameplaySystemsPostFrame;
+		std::vector<std::shared_ptr<MiddleGameplaySystem>> engineSystemInitFrame;
+		std::vector<std::shared_ptr<MiddleGameplaySystem>> engineSystemsFrameStart;
+		std::vector<std::shared_ptr<MiddleGameplaySystem>> enginePostFrameSystems;
+		std::vector<std::shared_ptr<MiddleGameplaySystem>> engineRendererSystems;
 		std::vector<middle::Id>newShapeList;
 
 		std::array<midMath::Vector3, MAX_VERTEX_COUNT> vertexArray;
