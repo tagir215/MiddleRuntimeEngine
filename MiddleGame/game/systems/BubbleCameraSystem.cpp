@@ -101,7 +101,8 @@ public:
 			gameState->middleState.activeCamera.position = newPos;
 			gameState->middleState.activeCamera.target = { camera->targetX, camera->targetY, camera->targetZ };
 
-			static const midMath::Vector3 forward = { 0,10000,5000 };
+			// todo add to some configuration
+			static const midMath::Vector3 forward = { 0,10000,8000 };
 			midMath::Vector3 target = gameState->middleState.activeCamera.position + forward;
 			gameState->middleState.activeCamera.target = target;
 			camera->targetX = target.x;

@@ -22,6 +22,7 @@
 #include "midconfig.h"
 #include "abstract_ui.h"
 
+
 class EqulabSystem : public middle::MiddleGameplaySystem {
 public:
 
@@ -95,12 +96,14 @@ public:
 
 	std::vector<bool>fileButtons;
 
+
 	void update(middle::GameState* gameState) override {
 
 		// SAVING 
 		using namespace middleUI;
 
 		START_MIDGUI(gameState);
+
 		midguiBegin("Bubequ file");
 
 		//midguiInput("Equation name");

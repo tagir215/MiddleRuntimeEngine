@@ -8,6 +8,7 @@
 #include "bubble_paths.h"
 #include "profiler_helpers.h"
 #include "midconfig.h"
+#include "abstract_ui.h"
 
 namespace middle{
 
@@ -22,6 +23,7 @@ namespace middle{
 		auto& mouseState = gameState->mouseState;
 		int cameraPosX = inputState.screenWidth / 2;
 		int cameraPosY = inputState.screenHeight / 2;
+		gameState->middleState.activeCamera.fovy = inputState.cameraFOVY;
 
 		midMath::Matrix scalorM = midMath::MatrixScale(1, -1, 1);
 		midMath::Matrix translatorM = midMath::MatrixTranslate(0, inputState.screenHeight, 0);
@@ -34,7 +36,7 @@ namespace middle{
 		int relativeX = mouseState.mousePos.x - cameraPosX;
 		int relativeY = mouseState.mousePos.y - cameraPosY;
 		mouseState.mouseNormalizedPos.x = (float)relativeX / (float)cameraPosX;
-		mouseState.mouseNormalizedPos.y = (float)relativeY / (float)cameraPosX;
+		mouseState.mouseNormalizedPos.y = (float)relativeY / (float)cameraPosY;
 		gameState->aspectRatio = inputState.screenWidth / inputState.screenHeight;
 		float angle = gameState->middleState.activeCamera.fovy * (PI / 180)  * 0.5f;
 
@@ -46,7 +48,7 @@ namespace middle{
 		// }
 
 		float nearPlanePos2dX = nearAxisX * mouseState.mouseNormalizedPos.x;
-		float nearPlanePos2dY = nearAxisX * mouseState.mouseNormalizedPos.y;
+		float nearPlanePos2dY = nearAxisY * mouseState.mouseNormalizedPos.y;
 
 		auto& camera = gameState->middleState.activeCamera;
 		midMath::Vector3 cameraDir = Vector3Normalize(camera.target - camera.position);
@@ -56,8 +58,8 @@ namespace middle{
 			+ cameraDir * gameState->middleInputState.nearPlaneDistance
 			+ cameraRight * nearPlanePos2dX
 			+ cameraUp * nearPlanePos2dY;
-		midMath::Vector3 mouseDir = midMath::Vector3Normalize(mouseState.mouseNearPlanePos - gameState->middleState.activeCamera.position);
 		mouseState.mouseNearPlanePos = { nearPlanePos.x, nearPlanePos.y, nearPlanePos.z };
+		midMath::Vector3 mouseDir = midMath::Vector3Normalize(mouseState.mouseNearPlanePos - gameState->middleState.activeCamera.position);
 		mouseState.mouseDir = { mouseDir.x, mouseDir.y, mouseDir.z };
 
 		midMath::Vector3 xzPlanePos = { 0,0,0 };
@@ -66,6 +68,7 @@ namespace middle{
 		midMath::Vector3 nextXZ_PlanePos = midMath::RayCastLinePlane(xzPlanePos, xzPlaneNormal, mouseState.mouseNearPlanePos, mouseState.mouseDir);
 		mouseState.mouseXZ_PlanePos = nextXZ_PlanePos;
 		mouseState.mouseXZ_PlaneVelocity = (nextXZ_PlanePos - previousXZ_PlanePos) / inputState.frameTime;
+
 	}
 
 	void sortSystems(std::vector<std::shared_ptr<middle::MiddleGameplaySystem>>& systems) {
