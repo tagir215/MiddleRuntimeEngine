@@ -1,4 +1,5 @@
 #include "game_state.h"
+#include "bubble_animations.h"
 
 namespace middle {
 	BubbleAlgebraState::BubbleAlgebraState() : 

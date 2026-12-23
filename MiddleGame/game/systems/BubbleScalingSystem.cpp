@@ -23,7 +23,7 @@ public:
 	components::CompCache* powerCache;
 	components::CompCache* summationCache;
 	components::CompCache* swapCache;
-	const float smoothFactor = 0.3f;
+	const float smoothFactor = 1;
 
 	void init(middle::GameState* gameState) override {
 		bubbleCache = middle::newCompCache(gameState, systemName);

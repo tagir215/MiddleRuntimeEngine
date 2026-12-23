@@ -96,10 +96,6 @@ namespace middle {
 		return localScale->scale;
 	}
 
-	void setGlobalScale(GameState* gameState, middle::Id id, const midMath::Vector3& targetScale)
-	{
-	}
-
 	void setLocalScale(GameState* gameState, middle::Id id, const midMath::Vector3& targetScale)
 	{
 		auto localScale = middle::getComp<components::LocalScale>(gameState, id);
@@ -108,6 +104,16 @@ namespace middle {
 		assert(localScale->scale.y >= 0);
 		assert(localScale->scale.z >= 0);
 	}
+
+	void setGlobalScale(GameState* gameState, middle::Id id, const midMath::Vector3& targetScale) 
+	{
+		midMath::Vector3 globalScale = getGlobalScale(gameState, id);
+		float ratio = targetScale.x / globalScale.x;
+		midMath::Vector3 localScale = getLocalScale(gameState, id);
+		midMath::Vector3 newLocalScale = midMath::Vector3Multiply(localScale, { ratio,ratio,ratio });
+		setLocalScale(gameState, id, newLocalScale);
+	}
+
 
 	int findHighestUsedIndex(GameState* gameState)
 	{

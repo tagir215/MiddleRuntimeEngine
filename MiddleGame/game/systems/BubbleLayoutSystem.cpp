@@ -61,9 +61,8 @@ public:
 
 	void update(middle::GameState* gameState) override {
 
-		const float ratioPerSecond = 0.8f;
-		float moveRatio = std::powf(ratioPerSecond, gameState->middleInputState.frameTime);
-		moveRatio = 0.2f;
+		const float ratioPerSecond = 1.0f;
+		float moveRatio = 1;
 
 		auto pauseTagIt = pausedBubblesCache->begin<components::PauseLayoutTag>();
 		for (middle::Id id : pausedBubblesCache->relevantIdVector) {

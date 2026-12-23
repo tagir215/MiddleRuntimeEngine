@@ -80,4 +80,47 @@ namespace bubbleAnimations {
 		void update(middle::GameState* gameState) override;
 	};
 
+	class SinkAnimation : public middle::Animation {
+	public:
+		middle::Id idToSink;
+		middle::Id refId;
+		midMath::Vector3 initLocalPosition = {};
+		midMath::Vector3 initLocalScale = {};
+		float sinkDepth = 0;
+
+		SinkAnimation(middle::Id idToSink, middle::Id sinkDepthRefId, float sinkDepth, float duration, const midMath::Vector3& initLocalPos, const midMath::Vector3& initLocalScale) {
+			this->idToSink = idToSink;
+			this->refId = sinkDepthRefId;
+			this->duration = duration;
+			this->initLocalPosition = initLocalPos;
+			this->initLocalScale = initLocalScale;
+			this->sinkDepth = sinkDepth;
+		}
+
+		void update(middle::GameState* gameState) override;
+		void start(middle::GameState* gameState) override;
+		void setDuration(float duration);
+	};
+
+	class EmergeAnimation : public middle::Animation {
+	public:
+		middle::Id idToSink;
+		middle::Id refId;
+		midMath::Vector3 initLocalPosition = {};
+		midMath::Vector3 initLocalScale = {};
+		float emergeHeight = 0;
+
+		EmergeAnimation(middle::Id idToSink, middle::Id sinkDepthRefId, float emergeHeight, float duration, const midMath::Vector3& initLocalPos, const midMath::Vector3& initLocalScale) {
+			this->idToSink = idToSink;
+			this->refId = sinkDepthRefId;
+			this->duration = duration;
+			this->initLocalPosition = initLocalPos;
+			this->initLocalScale = initLocalScale;
+			this->emergeHeight = emergeHeight;
+		}
+
+		void update(middle::GameState* gameState) override;
+		void start(middle::GameState* gameState) override;
+		void setDuration(float duration);
+	};
 }
