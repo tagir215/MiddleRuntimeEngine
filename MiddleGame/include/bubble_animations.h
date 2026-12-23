@@ -19,11 +19,8 @@ namespace bubbleAnimations {
 		ActionPtr action;
 		AnimationTransforms prevFrame;
 		AnimationTransforms siblingTransforms;
-		std::vector<AnimationTransforms>animationKeyFrames;
 		std::vector<middle::Id> actorIds;
 		std::vector<middle::Id> siblingIds;
-		virtual AnimationTransforms captureBefore(middle::GameState* gameState) = 0;
-		virtual void assignActors(middle::GameState* gameState) = 0;
 	};
 
 
@@ -39,9 +36,6 @@ namespace bubbleAnimations {
 		}
 
 		void execute(middle::GameState* gameState) override {
-			animation->animationKeyFrames.push_back(animation->captureBefore(gameState));
-			animation->action->execute(gameState);
-			animation->assignActors(gameState);
 			animation->start(gameState);
 		}
 		void undo(middle::GameState* gameState) override {
@@ -49,7 +43,7 @@ namespace bubbleAnimations {
 		}
 	};
 
-	class AdditionAnimation : public BubbleAnimation {
+	class NewContainerAnimation : public BubbleAnimation {
 	public:
 		enum Roles {
 			ELEMENT_A,
@@ -57,11 +51,9 @@ namespace bubbleAnimations {
 			NEW_CONTAINER
 		};
 
-		AnimationTransforms captureBefore(middle::GameState* gameState) override;
-		void assignActors(middle::GameState* gameState) override;
 		void start(middle::GameState* gameState) override;
 
-		AdditionAnimation(ActionPtr action) {
+		NewContainerAnimation(ActionPtr action) {
 			this->action = action;
 		}
 

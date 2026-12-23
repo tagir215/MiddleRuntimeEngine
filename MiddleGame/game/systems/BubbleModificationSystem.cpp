@@ -93,23 +93,26 @@ public:
 		// is multiplication connection
 		if (middle::getComponent<components::BubbleMultiplyComponent>(refParent)) {
 			auto multiply = std::make_shared<bubbleActions::ExecuteMultiplication>(refShape.id, intersectedShape.id);
-			bubble::queueBubbleAction(gameState, intersectedShape.id, multiply);
+			auto multiplyAnimation = std::make_shared<bubbleAnimations::NewContainerAnimation>(multiply);
+			bubble::queueBubbleAction(gameState, intersectedShape.id, multiplyAnimation);
 			return;
 		}
 		else if (middle::getComponent<components::BubblePowerComponent>(refParent)) {
 			auto doPower = std::make_shared<bubbleActions::ExecutePower>(refShape.id, intersectedShape.id);
-			bubble::queueBubbleAction(gameState, intersectedShape.id, doPower);
+			auto powerAnimation = std::make_shared<bubbleAnimations::NewContainerAnimation>(doPower);
+			bubble::queueBubbleAction(gameState, intersectedShape.id, powerAnimation);
 			return;
 		}
 		else if (bubble::isSummation(gameState, refParent.id)) {
 			auto summation = std::make_shared<bubbleActions::ExpandSummation>(refParent.id);
-			bubble::queueBubbleAction(gameState, intersectedShape.id, summation);
+			auto summationAnimation = std::make_shared<bubbleAnimations::NewContainerAnimation>(summation);
+			bubble::queueBubbleAction(gameState, intersectedShape.id, summationAnimation);
 			return;
 		}
 		// else is addition connection
 		else {
 			auto add = std::make_shared<bubbleActions::ExecuteAddition>(refShape.id, intersectedShape.id);
-			auto addAnimation = std::make_shared<bubbleAnimations::AdditionAnimation>(add);
+			auto addAnimation = std::make_shared<bubbleAnimations::NewContainerAnimation>(add);
 			bubble::queueBubbleAction(gameState, intersectedShape.id, addAnimation);
 			return;
 		}
