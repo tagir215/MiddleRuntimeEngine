@@ -82,11 +82,25 @@ namespace middle {
 		float prevProgress = 0;
 		float duration = 0;
 		bool reverseMode = false;
+		std::vector<std::shared_ptr<Animation>>embeddedAnimations;
 		virtual void update(middle::GameState* gameState) = 0;
 		virtual void start(middle::GameState* gameState) = 0;
 		void setDuration(float duration);
 		void progressAnimation(middle::GameState* gameState);
 		virtual ~Animation() = default;
+
+		template<class T, class... Args>
+		void addChildAnimation(middle::GameState* gameState, Animation* bubbleAnimation, Args&&... args) {
+			auto animation = std::make_shared<T>(std::forward<Args>(args)...);
+			animation->start(gameState);
+			bubbleAnimation->embeddedAnimations.push_back(animation);
+		}
+
+		void playChildAnimations(middle::GameState* gameState) {
+			for (auto& animation : embeddedAnimations) {
+				animation->progressAnimation(gameState);
+			}
+		}
 	};
 
 	struct BubbleAlgebraState {

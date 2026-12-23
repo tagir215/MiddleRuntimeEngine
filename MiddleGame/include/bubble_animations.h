@@ -18,24 +18,12 @@ namespace bubbleAnimations {
 	struct BubbleAnimation : public middle::Animation {
 		ActionPtr action;
 		AnimationTransforms prevFrame;
+		AnimationTransforms siblingTransforms;
 		std::vector<AnimationTransforms>animationKeyFrames;
 		std::vector<middle::Id> actorIds;
-		std::vector<std::shared_ptr<Animation>>embeddedAnimations;
+		std::vector<middle::Id> siblingIds;
 		virtual AnimationTransforms captureBefore(middle::GameState* gameState) = 0;
 		virtual void assignActors(middle::GameState* gameState) = 0;
-
-		template<class T, class... Args>
-		void addChildAnimation(middle::GameState* gameState, BubbleAnimation* bubbleAnimation, Args&&... args) {
-			auto animation = std::make_shared<T>(std::forward<Args>(args)...);
-			animation->start(gameState);
-			bubbleAnimation->embeddedAnimations.push_back(animation);
-		}
-
-		void playChildAnimations(middle::GameState* gameState) {
-			for (auto& animation : embeddedAnimations) {
-				animation->progressAnimation(gameState);
-			}
-		}
 	};
 
 
@@ -80,6 +68,24 @@ namespace bubbleAnimations {
 		void update(middle::GameState* gameState) override;
 	};
 
+	class MoveAndWaitAnimation : public middle::Animation {
+	public:
+		middle::Id idToMove;
+		AnimationTransform targetTransform;
+
+		MoveAndWaitAnimation(middle::Id idToMove, const AnimationTransform& targetTransform, float duration) {
+			this->idToMove = idToMove;
+			this->duration = duration;
+			this->targetTransform = targetTransform;
+		}
+
+		void update(middle::GameState* gameState) override;
+		void start(middle::GameState* gameState) override;
+		void setDuration(float duration) {
+			this->duration = duration;
+		}
+	};
+
 	class SinkAnimation : public middle::Animation {
 	public:
 		middle::Id idToSink;
@@ -102,6 +108,11 @@ namespace bubbleAnimations {
 		void setDuration(float duration);
 	};
 
+
+	inline bool isHittingMilestone(float t, float prevT, float milestone) {
+		return prevT < milestone && t >= milestone;
+	}
+
 	class EmergeAnimation : public middle::Animation {
 	public:
 		middle::Id idToSink;
@@ -122,5 +133,32 @@ namespace bubbleAnimations {
 		void update(middle::GameState* gameState) override;
 		void start(middle::GameState* gameState) override;
 		void setDuration(float duration);
+	};
+
+
+	// sink and emerge siblings that are not part of the animation
+	class SinkEmergeSiblings : public middle::Animation {
+	public:
+		std::vector<AnimationTransform> initTransforms;
+		std::vector<middle::Id> siblingIds;
+		middle::Id parentId;
+		float sinkDepth = 0;
+
+		SinkEmergeSiblings(middle::Id parentId, 
+			const std::vector<middle::Id>& siblingIds, 
+			const std::vector<AnimationTransform>& initTransforms, 
+			float sinkDepth, float duration) {
+			this->parentId = parentId;
+			this->sinkDepth = sinkDepth;
+			this->siblingIds = siblingIds;
+			this->initTransforms = initTransforms;
+			this->duration = duration;
+		}
+
+		void update(middle::GameState* gameState) override;
+		void start(middle::GameState* gameState) override;
+		void setDuration(float duration) {
+			this->duration = duration;
+		}
 	};
 }

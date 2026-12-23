@@ -10,6 +10,7 @@ namespace bubbleAnimations {
 
 	AnimationTransforms AdditionAnimation::captureBefore(middle::GameState* gameState)
 	{
+		// set main actors
 		AnimationTransforms state;
 		state.resize(3);
 		using e = bubbleActions::ExecuteAddition;
@@ -19,6 +20,21 @@ namespace bubbleAnimations {
 		state[ELEMENT_B].position = middle::getLocalPosition(gameState, idB);
 		state[ELEMENT_A].scale = middle::getLocalScale(gameState, idA);
 		state[ELEMENT_B].scale = middle::getLocalScale(gameState, idB);
+
+		// set siblings (not part of main transformation)
+		middle::Id parentId = middle::getParent(gameState, idA);
+		std::vector<middle::Id>children;
+		middle::getChildren(gameState, parentId, children);
+		for (middle::Id siblingId : children) {
+			if (siblingId == idA || siblingId == idB) {
+				continue;
+			}
+			AnimationTransform transform;
+			transform.position = middle::getLocalPosition(gameState, siblingId);
+			transform.scale = middle::getLocalScale(gameState, siblingId);
+			siblingTransforms.push_back(transform);
+			siblingIds.push_back(siblingId);
+		}
 		return state;
 	}
 
@@ -34,9 +50,20 @@ namespace bubbleAnimations {
 		actorIds[NEW_CONTAINER] = container;
 	}
 
+	void MoveAndWaitAnimation::start(middle::GameState* gameState)
+	{
+	}
+
+	void MoveAndWaitAnimation::update(middle::GameState* gameState)
+	{
+		middle::setLocalPosition(gameState, idToMove, targetTransform.position);
+		middle::setLocalScale(gameState, idToMove, targetTransform.scale);
+	}
+
+
 	void AdditionAnimation::start(middle::GameState* gameState)
 	{
-		duration = 0.2f;
+		duration = 1.0f;
 		middle::Id outputParent = middle::getParent(gameState, action->outputs.back());
 		gameState->animations.push_back(shared_from_this());
 	}
@@ -48,8 +75,9 @@ namespace bubbleAnimations {
 
 		auto& prevKeyFrame = animationKeyFrames.back();
 
-		const float sinkDuration = 0.5f;
-		const float emergeDuration = 0.5f;
+		const float sinkDuration = 0.37f;
+		const float quarterMilestone = 0.25f;
+		const float emergeDuration = 0.37f;
 
 		const float sinkDepth = bubble::bubbleAxis;
 			
@@ -61,30 +89,66 @@ namespace bubbleAnimations {
 			middle::Id container = actorIds[NEW_CONTAINER];
 			middle::Id referenceId = middle::getParent(gameState, container);
 
+			// move container out of the way
+			AnimationTransform containerTargetTransform;
+			containerTargetTransform.position = middle::getLocalPosition(gameState, container);
+			containerTargetTransform.scale = middle::getLocalScale(gameState, container);
+			containerTargetTransform.position.y += sinkDepth;
+			addChildAnimation<MoveAndWaitAnimation>(gameState, this,
+				container,
+				containerTargetTransform,
+				duration * sinkDuration
+				);
+
+			for (int i = 0; i < siblingIds.size(); ++i) {
+				middle::Id siblingId = siblingIds[i];
+				addChildAnimation<MoveAndWaitAnimation>(gameState, this,
+					siblingId,
+					siblingTransforms[i],
+					duration * quarterMilestone
+				);
+			}
+
 			middle::Id parentId = middle::getParent(gameState, container);
-			addChildAnimation<SinkAnimation>(gameState, this, 
-				elementA, 
-				parentId, 
+			addChildAnimation<SinkAnimation>(gameState, this,
+				elementA,
+				parentId,
 				sinkDepth,
-				duration * sinkDuration, 
+				duration* sinkDuration,
 				prevKeyFrame[ELEMENT_A].position,
 				prevKeyFrame[ELEMENT_A].scale
-				);
-			addChildAnimation<SinkAnimation>(gameState, this, 
-				elementB, 
-				parentId, 
+			);
+			addChildAnimation<SinkAnimation>(gameState, this,
+				elementB,
+				parentId,
 				sinkDepth,
-				duration * sinkDuration, 
+				duration* sinkDuration,
 				prevKeyFrame[ELEMENT_B].position,
 				prevKeyFrame[ELEMENT_B].scale
-				);
+			);
 		}
 
-		if (prevT < sinkDuration && t >= sinkDuration) {
+		if (isHittingMilestone(t, prevT, quarterMilestone)) {
+
+			middle::Id container = actorIds[NEW_CONTAINER];
+			auto ignoreIds = { container };
+			middle::Id referenceId = middle::getParent(gameState, container);
+			addChildAnimation<SinkEmergeSiblings>(gameState, this,
+				referenceId,
+				siblingIds,
+				siblingTransforms,
+				sinkDepth,
+				0.75f
+			);
+		}
+
+
+
+		if (isHittingMilestone(t, prevT, sinkDuration)) {
 			middle::Id containerId = actorIds[NEW_CONTAINER];
 			middle::Id parentId = middle::getParent(gameState, containerId);
 			midMath::Vector3 localStartPos = middle::getLocalPosition(gameState, containerId);
-			localStartPos.y -= sinkDepth;
+			localStartPos.y += sinkDepth;
 
 			addChildAnimation<EmergeAnimation>(gameState, this,
 				containerId,
@@ -93,7 +157,7 @@ namespace bubbleAnimations {
 				duration * emergeDuration,
 				localStartPos,
 				middle::getLocalScale(gameState, containerId)
-				);
+			);
 		}
 
 		playChildAnimations(gameState);
@@ -110,7 +174,7 @@ namespace bubbleAnimations {
 
 		float t = progress / duration;
 
-		const midMath::Vector3 targetYOffset = { 0,-scaledSinkDepth * t,0 };
+		const midMath::Vector3 targetYOffset = { 0, scaledSinkDepth * t,0 };
 
 		midMath::Vector3 refPos = middle::getGlobalPosition(gameState, refId);
 		midMath::Vector3 currLocalPos = midMath::Vector3Multiply(initLocalPosition, refGlobalScale);
@@ -131,7 +195,7 @@ namespace bubbleAnimations {
 
 		float t = progress / duration;
 
-		const midMath::Vector3 targetYOffset = { 0, scaledEmergeHeight * t,0 };
+		const midMath::Vector3 targetYOffset = { 0, -scaledEmergeHeight * t,0 };
 
 		midMath::Vector3 refPos = middle::getGlobalPosition(gameState, refId);
 		midMath::Vector3 currLocalPos = midMath::Vector3Multiply(initLocalPosition, globalScale);
@@ -143,5 +207,50 @@ namespace bubbleAnimations {
 		middle::setGlobalScale(gameState, idToSink, targetGlobalScale);
 	}
 
+
+	void SinkEmergeSiblings::update(middle::GameState* gameState)
+	{
+
+		float t = progress / duration;
+		float prevT = prevProgress / duration;
+		const float halfMilestone = 0.5f;
+
+		if (prevT == 0) {
+			for (int i = 0; i < siblingIds.size(); ++i) {
+				auto& id = siblingIds[i];
+				addChildAnimation<SinkAnimation>(gameState, this,
+					id,
+					parentId,
+					sinkDepth,
+					duration * halfMilestone,
+					initTransforms[i].position,
+					initTransforms[i].scale
+				);
+			}
+		}
+
+		if (isHittingMilestone(t, prevT, halfMilestone)) {
+			for (middle::Id id : siblingIds) {
+				auto currLocalPos = middle::getLocalPosition(gameState, id);
+				currLocalPos.y += sinkDepth;
+
+				addChildAnimation<EmergeAnimation>(gameState, this,
+					id,
+					parentId,
+					sinkDepth,
+					duration * halfMilestone,
+					currLocalPos,
+					middle::getLocalScale(gameState, id)
+				);
+			}
+		}
+
+		playChildAnimations(gameState);
+	}
+
+	void SinkEmergeSiblings::start(middle::GameState* gameState)
+	{
+
+	}
 
 }
