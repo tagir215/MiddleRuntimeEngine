@@ -71,8 +71,8 @@ namespace bubble{
 
 	inline BubbleLayout powerLayout =
 	{
-		{0.45, 0.45},
-		{0.90f, 0.90f}
+		{0.333f, 0.333f},
+		{0.666f, 0.666f}
 	};
 
 	inline BubbleLayout summationLayout =
@@ -89,8 +89,8 @@ namespace bubble{
 	inline const float scaleRatio = 0.63f;
 	inline const float oneChildScaleRatio = 0.500f;
 
-	inline const float powerBaseRatio = 0.69f;
-	inline const float powerExponentRatio = 0.15f;
+	inline const float powerBaseRatio = 0.3f;
+	inline const float powerExponentRatio = 0.3f;
 
 	inline const float summationIndexRatio = 0.25f;
 	inline const float summationUpperLimitRatio = 0.25f;

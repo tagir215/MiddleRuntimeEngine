@@ -528,15 +528,16 @@ namespace bubbleActions {
 			middle::Id copyId = createMultiplicationReplacementShape(gameState, toReplaceId, replacementId);
 			middle::executeAction<middle::EditorActionRegisterId>(gameState, this, copyId);
 			middle::executeAction<Replace>(gameState, this, toReplaceId, copyId);
-
+			return copyId;
 			};
 
 		// in unit case just replace the shape to copy into
 		auto& shapeToCopyInto = middle::getShape(gameState, shapeToCopyIntoId.index);
 		auto unitComp = middle::getComponent<components::BubbleUnit>(shapeToCopyInto);
 		auto mulComp = middle::getComponent<components::BubbleMultiplyComponent>(shapeToCopyInto);
+		middle::Id resultId = shapeToCopyIntoId;
 		if (unitComp || mulComp) {
-			createAndReplace(shapeToCopyIntoId, shapeToCopyId);
+			resultId = createAndReplace(shapeToCopyIntoId, shapeToCopyId);
 		}
 		// in mul case  replace all children
 		else {
@@ -551,7 +552,7 @@ namespace bubbleActions {
 
 		middle::executeAction<middle::EditorActionDeleteSingle>(gameState, this, shapeToCopyId);
 		middle::executeAction<UpdateBubblesMultiplicationIdentity>(gameState, this, mulId);
-		outputs.push_back(mulId);
+		outputs.push_back(resultId);
 
 		queueSound(gameState, bubbleSounds::EXPAND_MULTIPLICATION_SOUND);
 

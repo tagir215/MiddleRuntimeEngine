@@ -166,7 +166,7 @@ namespace bubbleActions{
 			ID_TO_COPY_INTO
 		};
 		enum OutputRoles {
-			ID_RESULT_ADDITION
+			ID_RESULT_MULTIPLICATION
 		};
 		ExecuteMultiplication(middle::Id shapeToCopyId, middle::Id shapeToCopyIntoId);
 		void execute(middle::GameState* gameState) override;
@@ -179,7 +179,7 @@ namespace bubbleActions{
 			ID_SUMMATION
 		};
 		enum OutputRoles {
-			ID_RESULT_ADDITION
+			ID_RESULT_SUMMATION
 		};
 		ExpandSummation(middle::Id summationId);
 		void execute(middle::GameState* gameState) override;

@@ -43,7 +43,7 @@ namespace bubbleAnimations {
 		}
 	};
 
-	class NewContainerAnimation : public BubbleAnimation {
+	class AdditionAnimation : public BubbleAnimation {
 	public:
 		enum Roles {
 			ELEMENT_A,
@@ -53,12 +53,35 @@ namespace bubbleAnimations {
 
 		void start(middle::GameState* gameState) override;
 
-		NewContainerAnimation(ActionPtr action) {
+		AdditionAnimation(ActionPtr action) {
 			this->action = action;
 		}
 
 		void update(middle::GameState* gameState) override;
 	};
+
+	class MultiplicationAnimation : public BubbleAnimation {
+	public:
+		enum Roles {
+			ELEMENT_A,
+			ELEMENT_B,
+			NEW_CONTAINER
+		};
+		int inputBChildIterationIndex = 0;
+		std::vector<middle::Id>inputBChildren;
+
+		void start(middle::GameState* gameState) override;
+
+		MultiplicationAnimation(ActionPtr action) {
+			this->action = action;
+		}
+
+		void update(middle::GameState* gameState) override;
+	};
+
+
+
+
 
 	class MoveAndWaitAnimation : public middle::Animation {
 	public:
@@ -77,6 +100,7 @@ namespace bubbleAnimations {
 			this->duration = duration;
 		}
 	};
+
 
 	class SinkAnimation : public middle::Animation {
 	public:
@@ -98,6 +122,58 @@ namespace bubbleAnimations {
 		void update(middle::GameState* gameState) override;
 		void start(middle::GameState* gameState) override;
 		void setDuration(float duration);
+	};
+
+	class SinkWaitAnimation : public middle::Animation {
+	public:
+		middle::Id idToSink;
+		middle::Id refId;
+		midMath::Vector3 initLocalPosition = {};
+		midMath::Vector3 initLocalScale = {};
+		float sinkDepth = 0;
+		float sinkDuration = 0;
+
+		SinkWaitAnimation(middle::Id idToSink, middle::Id sinkDepthRefId, float sinkDepth, float duration, float sinkDuration, const midMath::Vector3& initLocalPos, const midMath::Vector3& initLocalScale) {
+			this->idToSink = idToSink;
+			this->refId = sinkDepthRefId;
+			this->duration = duration;
+			this->sinkDuration = sinkDuration;
+			this->initLocalPosition = initLocalPos;
+			this->initLocalScale = initLocalScale;
+			this->sinkDepth = sinkDepth;
+		}
+
+		void update(middle::GameState* gameState) override;
+		void start(middle::GameState* gameState) override;
+		void setDuration(float duration) {
+			this->duration = duration;
+		}
+	};
+
+	class WaitEmergeAnimation : public middle::Animation {
+	public:
+		middle::Id idToEmerge;
+		middle::Id refId;
+		midMath::Vector3 initLocalPosition = {};
+		midMath::Vector3 initLocalScale = {};
+		float emergeHeight = 0;
+		float waitDuration = 0;
+
+		WaitEmergeAnimation(middle::Id idToEmerge, middle::Id sinkDepthRefId, float emergeHeight, float duration, float waitDuration, const midMath::Vector3& initLocalPos, const midMath::Vector3& initLocalScale) {
+			this->idToEmerge = idToEmerge;
+			this->refId = sinkDepthRefId;
+			this->duration = duration;
+			this->waitDuration = waitDuration;
+			this->initLocalPosition = initLocalPos;
+			this->initLocalScale = initLocalScale;
+			this->emergeHeight = emergeHeight;
+		}
+
+		void update(middle::GameState* gameState) override;
+		void start(middle::GameState* gameState) override;
+		void setDuration(float duration) {
+			this->duration = duration;
+		}
 	};
 
 
