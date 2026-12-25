@@ -43,8 +43,10 @@ namespace middle {
 		virtual ~EditorActionContainer() = default;
 		virtual void execute(GameState* gameState) = 0;
 		virtual void undo(GameState* gameState) = 0;
+		virtual bool isDoable(GameState* gameState) {
+			return true;
+		}
 		std::vector < std::unique_ptr<EditorActionContainer>>actions;
-		bool cancelled = false;
 		// for debugging only
 		std::string callerSystem;
 	};

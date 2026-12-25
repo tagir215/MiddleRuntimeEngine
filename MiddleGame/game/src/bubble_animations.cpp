@@ -307,7 +307,7 @@ namespace bubbleAnimations {
 				float emergeDuration = (emergedMilestone - sinkedMilestone) * duration;
 				float childEmergeDuration = (duration - (emergedMilestone) * duration);
 				float emergeInterval = childEmergeDuration / inputBChildren.size();
-				const float emergeTime = 0.3f;
+				const float emergeTime = 0.4f;
 				midMath::Vector3 sinkedOffset = { 0,sinkDepth,0 };
 				for (int i = 0; i < inputBChildren.size(); ++i) {
 					middle::Id childId = inputBChildren[i];

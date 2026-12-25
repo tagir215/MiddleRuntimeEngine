@@ -8,7 +8,6 @@
 #include "MidComp/InventoryItem.h"
 #include "MidComp/DeleteComponent.h"
 #include "MidComp/BubbleVariable.h"
-#include "bubble_utils.h"
 #include "MidComp/MouseSelectable.h"
 #include "MidComp/TopDogBubbleTag.h"
 #include "MidComp/ProcedureContainer.h"
@@ -23,25 +22,33 @@
 #include "MidComp/BubbleSummationComponent.h"
 #include "MidComp/Inventory.h"
 #include "MidComp/NonPhysicalBubbleTag.h"
+#include "bubble_utils.h"
 
 namespace bubbleActions {
 
-
-	bool validateAdditionInitialState(middle::GameState* gameState, ExecuteAddition* addition) {
-		middle::Id shapeToAddId = addition->inputs[ExecuteAddition::ID_TO_ADD];
-		middle::Id shapeToAddIntoId = addition->inputs[ExecuteAddition::ID_TO_ADD_INTO];
-		middle::Id& parentAId = middle::getParent(gameState, shapeToAddId);
-		middle::Id& parentBId = middle::getParent(gameState, shapeToAddIntoId);
-		if (parentAId != parentBId) {
-			return false;
+	bool isValueOneOrNegativeOne(const bubble::BubbleValue& value) {
+		const float epsilon = 1e-4f;
+		float absValue = std::abs(value.scale);
+		bool valueIsOne = false;
+		if (std::abs(absValue - 1) < epsilon) {
+			valueIsOne = true;
 		}
-		if (bubble::isMultiplication(gameState, parentAId) 
-			|| bubble::isEqualsOrInequals(gameState, parentAId)
-			|| bubble::isSummation(gameState, parentAId)) {
-			return false;
-		}
+		return valueIsOne;
+	}
 
-		return true;
+	bool isValueZero(const bubble::BubbleValue& value) {
+		const float epsilon = 1e-4f;
+		return std::abs(value.scale) < epsilon;
+	}
+
+	bubble::BubbleValue calculateBubbleValueWithRandomVariables(middle::GameState* gameState, middle::Id bubbleId) {
+		std::unordered_map<std::string, int>randomVars;
+		// 2?? why 2
+		int counter = 2;
+		bubble::generateRandomVariablesValues(gameState, bubbleId, randomVars, counter);
+		bubble::BubbleValue value = bubble::calculateBubbleValue(gameState, bubbleId, randomVars);
+		return value;
+
 	}
 
 	middle::Id createNegatedReplacementShape(middle::GameState* gameState, middle::Id id) {
@@ -295,7 +302,7 @@ namespace bubbleActions {
 		middle::getChildren(gameState, baseId, children);
 		bool isChildCount1 = children.size() == 1;
 		if (!isPower && !isMul && !isChildCount1) {
-			return middle::Id();
+			assert(false);
 		}
 
 		middle::Id copyPowerShapeId = middle::deepCopyShapeGlobalCoordinates(gameState, powerShapeId);
@@ -325,23 +332,45 @@ namespace bubbleActions {
 			middle::deleteShapeRecursive(gameState, copyPowerShapeId.index);
 			return copyBaseId;
 		}
-		return middle::Id();
+		assert(false);
+	}
+
+	bool commonBaseReplacementIsDoable(middle::GameState* gameState, middle::Id commonBaseId) {
+		middle::Id parentId = middle::getParent(gameState, commonBaseId);
+		if (parentId.index == middle::UNASSIGNED) {
+			return false;
+		}
+		middle::Id parentParentId = middle::getParent(gameState, parentId);
+		if (parentParentId.index == middle::UNASSIGNED) {
+			return false;
+		}
+		auto mulShape = middle::getShape(gameState, parentParentId.index);
+		if (!middle::getComponent<components::BubbleMultiplyComponent>(mulShape)) {
+			return false;
+		}
+
+		std::vector<middle::Id>mulChildren;
+		middle::getChildren(gameState, mulShape.id, mulChildren);
+
+		std::vector<middle::Id>exponentIds;
+		for (middle::Id id : mulChildren) {
+			if (!bubble::isPowerBubble(gameState, id)) {
+				return false;
+			}
+			middle::Id baseId, exponentId;
+			bubble::getPowerBaseAndExponent(gameState, id, baseId, exponentId);
+			if (!bubble::matchingBubbles(gameState, baseId, commonBaseId)) {
+				return false;
+			}
+			exponentIds.push_back(exponentId);
+		}
+		return true;
 	}
 
 	middle::Id createCommonBaseReplacementShape(middle::GameState* gameState, middle::Id commonBaseId) {
 		middle::Id parentId = middle::getParent(gameState, commonBaseId);
-		if (parentId.index == middle::UNASSIGNED) {
-			return middle::Id();
-		}
 		middle::Id parentParentId = middle::getParent(gameState, parentId);
-		if (parentParentId.index == middle::UNASSIGNED) {
-			return middle::Id();
-		}
 		auto mulShape = middle::getShape(gameState, parentParentId.index);
-		if (!middle::getComponent<components::BubbleMultiplyComponent>(mulShape)) {
-			return middle::Id();
-		}
-
 		std::vector<middle::Id>mulChildren;
 		middle::getChildren(gameState, mulShape.id, mulChildren);
 
@@ -372,15 +401,22 @@ namespace bubbleActions {
 		return connectPower.resultId;
 	}
 
-	middle::Id createCompressedMultiplicationPowerShape(middle::GameState* gameState, middle::Id commonFactorId) {
+	bool compressedMultiplicationPowerShapeIsDoable(middle::GameState* gameState, middle::Id commonFactorId) {
 		middle::Id parentId = middle::getParent(gameState, commonFactorId);
 		std::vector<middle::Id>children;
 		middle::getChildren(gameState, parentId, children);
 		for (middle::Id id : children) {
 			if (!bubble::matchingBubbles(gameState, id, commonFactorId)) {
-				return middle::Id();
+				return false;
 			}
 		}
+		return true;
+	}
+
+	middle::Id createCompressedMultiplicationPowerShape(middle::GameState* gameState, middle::Id commonFactorId) {
+		middle::Id parentId = middle::getParent(gameState, commonFactorId);
+		std::vector<middle::Id>children;
+		middle::getChildren(gameState, parentId, children);
 		middle::Id newExponentId = bubble::newBubbleWithIntValue(gameState, children.size(), middle::getGlobalPosition(gameState, commonFactorId));
 		middle::Id commonCopyId = middle::deepCopyShapeGlobalCoordinates(gameState, commonFactorId);
 		auto connectPower = equlab::ConnectPower(commonCopyId, newExponentId);
@@ -388,16 +424,22 @@ namespace bubbleActions {
 		return connectPower.resultId;
 	}
 
-	// I gave up naming this
-	middle::Id createPowPowReplacmentShape(middle::GameState* gameState, middle::Id commonFactorId) {
+	bool powPowReplacementShapeIsDoable(middle::GameState* gameState, middle::Id commonFactorId) {
 		middle::Id parentId = middle::getParent(gameState, commonFactorId);
 		if (!bubble::isPowerBubble(gameState, parentId)) {
-			return middle::Id();
+			return false;
 		}
 		middle::Id parentParentId = middle::getParent(gameState, parentId);
 		if (!bubble::isPowerBubble(gameState, parentParentId)) {
-			return middle::Id();
+			return false;
 		}
+		return true;
+	}
+
+	// I gave up naming this
+	middle::Id createPowPowReplacmentShape(middle::GameState* gameState, middle::Id commonFactorId) {
+		middle::Id parentId = middle::getParent(gameState, commonFactorId);
+		middle::Id parentParentId = middle::getParent(gameState, parentId);
 		middle::Id innerBaseId, innerExponentId;
 		bubble::getPowerBaseAndExponent(gameState, parentId, innerBaseId, innerExponentId);
 		middle::Id outerBaseId, outerExponentId;
@@ -421,26 +463,39 @@ namespace bubbleActions {
 		return connectPower.resultId;
 	}
 
-	middle::Id createCommonExponentReplacementShape(middle::GameState* gameState, middle::Id commonExponent) {
+	bool commonExponentReplacmentShapeIsDoable(middle::GameState* gameState, middle::Id commonExponent) {
 		middle::Id parentId = middle::getParent(gameState, commonExponent);
 		assert(bubble::isPowerBubble(gameState, parentId));
-		std::vector<middle::Id>baseIds;
 		middle::Id parentParentId = middle::getParent(gameState, parentId);
 		if (!bubble::isMultiplication(gameState, parentParentId)) {
-			return middle::Id();
+			return false;
 		}
 		// check that all children are power bubbles, and check that exponents match the common exponent
 		std::vector<middle::Id>children;
 		middle::getChildren(gameState, parentParentId, children);
 		for (middle::Id childId : children) {
 			if (!bubble::isPowerBubble(gameState, childId)) {
-				return middle::Id();
+				return false;
 			}
 			middle::Id baseId, exponentId;
 			bubble::getPowerBaseAndExponent(gameState, childId, baseId, exponentId);
 			if (!bubble::matchingBubbles(gameState, exponentId, commonExponent)) {
-				return middle::Id();
+				return false;
 			}
+		}
+		return true;
+	}
+
+	middle::Id createCommonExponentReplacementShape(middle::GameState* gameState, middle::Id commonExponent) {
+		middle::Id parentId = middle::getParent(gameState, commonExponent);
+		std::vector<middle::Id>baseIds;
+		middle::Id parentParentId = middle::getParent(gameState, parentId);
+		// check that all children are power bubbles, and check that exponents match the common exponent
+		std::vector<middle::Id>children;
+		middle::getChildren(gameState, parentParentId, children);
+		for (middle::Id childId : children) {
+			middle::Id baseId, exponentId;
+			bubble::getPowerBaseAndExponent(gameState, childId, baseId, exponentId);
 			baseIds.push_back(baseId);
 		}
 		// connect common exponent copy to base ids
@@ -458,9 +513,6 @@ namespace bubbleActions {
 
 	void NotifyModificationAction::execute(middle::GameState* gameState)
 	{
-		if (action->cancelled) {
-			return;
-		}
 		for (middle::Id id : action->outputs) {
 			assert(middle::isValidId(gameState, id));
 			middle::attachComponent<components::ModifiedBubbleTag>(gameState, id);
@@ -469,9 +521,6 @@ namespace bubbleActions {
 
 	void NotifyModificationAction::undo(middle::GameState* gameState)
 	{
-		if (action->cancelled) {
-			return;
-		}
 		middle::Id resultId = action->outputs.back();
 		assert(middle::isValidId(gameState, resultId));
 		middle::queueComponentDeletion<components::ModifiedBubbleTag>(gameState, resultId);
@@ -482,6 +531,24 @@ namespace bubbleActions {
 	ExecuteMultiplication::ExecuteMultiplication(middle::Id shapeToCopyId, middle::Id shapeToCopyIntoId) {
 		inputs.push_back(shapeToCopyId);
 		inputs.push_back(shapeToCopyIntoId);
+	}
+
+	bool ExecuteMultiplication::isDoable(middle::GameState* gameState)
+	{
+		middle::Id shapeToCopyIntoId = inputs[ID_TO_COPY_INTO];
+		middle::Id shapeToCopyId = inputs[ID_TO_COPY];
+
+		// cancel if trying to expand into variable
+		auto& shapeToAddInto = middle::getShape(gameState, shapeToCopyIntoId.index);
+		auto varComp = middle::getComponent<components::BubbleVariable>(shapeToAddInto);
+		if (varComp) {
+			return false;
+		}
+		bool isPow = bubble::isPowerBubble(gameState, shapeToCopyIntoId);
+		if (isPow) {
+			return false;
+		}
+		return true;
 	}
 
 	void layoutPauseEffect(middle::GameState* gameState, middle::EditorActionContainer* container, middle::Id id) {
@@ -497,15 +564,7 @@ namespace bubbleActions {
 		middle::Id shapeToCopyIntoId = inputs[ID_TO_COPY_INTO];
 		middle::Id shapeToCopyId = inputs[ID_TO_COPY];
 
-		// cancel if trying to expand into variable
-		auto& shapeToAddInto = middle::getShape(gameState, shapeToCopyIntoId.index);
-		auto varComp = middle::getComponent<components::BubbleVariable>(shapeToAddInto);
-		if (varComp) {
-			cancelled = true;
-			return;
-		}
-		bool isPow = bubble::isPowerBubble(gameState, shapeToCopyIntoId);
-		if (isPow) {
+		if (!isDoable(gameState)) {
 			cancelled = true;
 			return;
 		}
@@ -518,6 +577,7 @@ namespace bubbleActions {
 			shapeToCopyIntoId = summandId;
 		}
 
+		auto& shapeToAddInto = middle::getShape(gameState, shapeToCopyIntoId.index);
 		middle::Id mulId = middle::getParent(gameState, shapeToAddInto.id);
 
 
@@ -571,6 +631,21 @@ namespace bubbleActions {
 		inputs.push_back(shapeToAddIntoId);
 	}
 
+	bool ExecuteAddition::isDoable(middle::GameState* gameState) {
+		middle::Id shapeToAddId = inputs[ExecuteAddition::ID_TO_ADD];
+		middle::Id shapeToAddIntoId = inputs[ExecuteAddition::ID_TO_ADD_INTO];
+		middle::Id& parentAId = middle::getParent(gameState, shapeToAddId);
+		middle::Id& parentBId = middle::getParent(gameState, shapeToAddIntoId);
+		if (parentAId != parentBId) {
+			return false;
+		}
+		if (bubble::isMultiplication(gameState, parentAId) 
+			|| bubble::isEqualsOrInequals(gameState, parentAId)
+			|| bubble::isSummation(gameState, parentAId)) {
+			return false;
+		}
+		return true;
+	}
 
 	void ExecuteAddition::execute(middle::GameState* gameState) {
 		middle::Id shapeToAddId = inputs[ID_TO_ADD];
@@ -578,8 +653,7 @@ namespace bubbleActions {
 		auto& shapeToAdd = middle::getShape(gameState, shapeToAddId.index);
 		auto& shapeToAddInto = middle::getShape(gameState, shapeToAddIntoId.index);
 
-		if (!validateAdditionInitialState(gameState, this)) {
-			cancelled = true;
+		if (!isDoable(gameState)) {
 			return;
 		}
 
@@ -612,7 +686,7 @@ namespace bubbleActions {
 		}
 	}
 
-	void ExecutePower::execute(middle::GameState* gameState)
+	bool ExecutePower::isDoable(middle::GameState* gameState)
 	{
 		middle::Id idA = inputs[ID_A];
 		middle::Id idB = inputs[ID_B];
@@ -627,17 +701,44 @@ namespace bubbleActions {
 			// don't expand power if its variable or inverse, because I'm confused about inverse exponents
 			auto& exponentShape = middle::getShape(gameState, exponentId.index);
 			if (middle::getComponent<components::BubbleVariable>(exponentShape)) {
-				cancelled = true;
-				return;
+				return false;
 			}
+			auto unit = middle::getComponent<components::BubbleUnit>(exponentShape);
+			if (unit && unit->value < 0) {
+				return false;
+			}
+		}
+		else {
+			bool isPower = bubble::isPowerBubble(gameState, baseId);
+			bool isMul = bubble::isMultiplication(gameState, baseId);
+			std::vector<middle::Id>children;
+			middle::getChildren(gameState, baseId, children);
+			bool isChildCount1 = children.size() == 1;
+			if (!isPower && !isMul && !isChildCount1) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	void ExecutePower::execute(middle::GameState* gameState)
+	{
+		middle::Id idA = inputs[ID_A];
+		middle::Id idB = inputs[ID_B];
+
+		middle::Id powerId = middle::getParent(gameState, idA);
+		middle::Id exponentId;
+		middle::Id baseId;
+		bubble::getPowerBaseAndExponent(gameState, powerId, baseId, exponentId);
+
+		middle::Id replacementShapeId;
+		if (idA == baseId) {
+			// don't expand power if its variable or inverse, because I'm confused about inverse exponents
+			auto& exponentShape = middle::getShape(gameState, exponentId.index);
 			replacementShapeId = createExpandedBaseReplacementShape(gameState, baseId, exponentId);
 		}
 		else if (idA == exponentId) {
 			replacementShapeId = createExpandedExponentReplacementShape(gameState, powerId);
-		}
-		if (replacementShapeId.index == middle::UNASSIGNED) {
-			cancelled = true;
-			return;
 		}
 		middle::executeAction<middle::EditorActionRegisterId>(gameState, this, replacementShapeId);
 		middle::executeAction<Replace>(gameState, this, powerId, replacementShapeId);;
@@ -656,6 +757,62 @@ namespace bubbleActions {
 
 	Pop::Pop(middle::Id id) {
 		inputs.push_back(id);
+	}
+
+	bool Pop::isDoable(middle::GameState* gameState)
+	{
+		middle::Id id = inputs[ID_TO_POP];
+
+		middle::MiddleMan& shapeToPop = middle::getShape(gameState, id.index);
+		// check that there is a parent
+		auto bubble = middle::getComponent<components::BubbleComponent>(shapeToPop);
+		auto unit = middle::getComponent<components::BubbleUnit>(shapeToPop);
+		auto variable = middle::getComponent<components::BubbleVariable>(shapeToPop);
+		auto power = middle::getComponent<components::BubblePowerComponent>(shapeToPop);
+		auto mul = middle::getComponent<components::BubbleMultiplyComponent>(shapeToPop);
+		auto func = middle::getComponent<components::BubbleFunctionComponent>(shapeToPop);
+
+		middle::Id parentId = middle::getParent(gameState, shapeToPop.id);
+		if (parentId.index == middle::UNASSIGNED) {
+			return false;
+		}
+		if (!bubble) {
+			return false;
+		}
+		if (bubble::isEqualsOrInequals(gameState, parentId)) {
+			return false;
+		}
+		if (bubble::isPowerBubble(gameState, parentId)) {
+			return false;
+		}
+		if (bubble::isMultiplication(gameState, parentId)) {
+			return false;
+		}
+		if (bubble::isFunctionBubble(gameState, parentId)) {
+			return false;
+		}
+
+		std::vector<middle::Id>children;
+		middle::getChildren(gameState, parentId, children);
+		int siblingCount = children.size() - 1;
+
+		// variables and units can be popped if they are the only child
+		if (siblingCount != 0) {
+			if (variable || unit || mul || func) {
+				return false;
+			}
+			if (bubble::isPowerBubble(gameState, shapeToPop.id)) {
+				return false;
+			}
+		}
+
+		auto& parentShape = middle::getShape(gameState, parentId.index);
+		auto parentBubble = middle::getComponent<components::BubbleComponent>(parentShape);
+		if (!parentBubble) {
+			return false;
+		}
+
+		return true;
 	}
 
 	middle::Id popReplacement(middle::GameState* gameState, middle::Id containerId, middle::Id toPopId) {
@@ -683,6 +840,10 @@ namespace bubbleActions {
 	}
 
 	void Pop::execute(middle::GameState* gameState) {
+		if (!isDoable(gameState)) {
+			cancelled = true;
+			return;
+		}
 		middle::Id id = inputs[ID_TO_POP];
 
 		middle::MiddleMan& shapeToPop = middle::getShape(gameState, id.index);
@@ -695,53 +856,6 @@ namespace bubbleActions {
 		auto func = middle::getComponent<components::BubbleFunctionComponent>(shapeToPop);
 
 		middle::Id parentId = middle::getParent(gameState, shapeToPop.id);
-		if (parentId.index == middle::UNASSIGNED) {
-			cancelled = true;
-			return;
-		}
-		if (!bubble) {
-			cancelled = true;
-			return;
-		}
-		if (bubble::isEqualsOrInequals(gameState, parentId)) {
-			cancelled = true;
-			return;
-		}
-		if (bubble::isPowerBubble(gameState, parentId)) {
-			cancelled = true;
-			return;
-		}
-		if (bubble::isMultiplication(gameState, parentId)) {
-			cancelled = true;
-			return;
-		}
-		if (bubble::isFunctionBubble(gameState, parentId)) {
-			cancelled = true;
-			return;
-		}
-
-		std::vector<middle::Id>children;
-		middle::getChildren(gameState, parentId, children);
-		int siblingCount = children.size() - 1;
-
-		// variables and units can be popped if they are the only child
-		if (siblingCount != 0) {
-			if (variable || unit || mul || func) {
-				cancelled = true;
-				return;
-			}
-			if (bubble::isPowerBubble(gameState, shapeToPop.id)) {
-				cancelled = true;
-				return;
-			}
-		}
-
-		auto& parentShape = middle::getShape(gameState, parentId.index);
-		auto parentBubble = middle::getComponent<components::BubbleComponent>(parentShape);
-		if (!parentBubble) {
-			cancelled = true;
-			return;
-		}
 
 		// if popping variable or unit (as only child), we need to replace the parent instead. to retain var or unit identity
 		if (variable || unit || power || mul) {
@@ -920,6 +1034,7 @@ namespace bubbleActions {
 		inputs.push_back(containerShape);
 	}
 
+
 	struct RepresentativeGroup {
 		middle::Id containerId;
 		std::vector<middle::Id>representatives;
@@ -1093,29 +1208,44 @@ namespace bubbleActions {
 		return container.id;
 	}
 
-	void CompressCommonFactor::execute(middle::GameState* gameState)
+	bool CompressCommonFactor::isDoable(middle::GameState* gameState)
 	{
 		middle::Id commonFactorId = inputs[ID_COMMON_FACTOR];
 
 		// find common factor container bubble
 		middle::Id commonParentId = middle::getParent(gameState, commonFactorId);
 		if (commonParentId.index == middle::UNASSIGNED) {
-			cancelled = true;
-			return;
+			return false;
 		}
 		bool commonParentIsMultiplication = middle::getComp<components::BubbleMultiplyComponent>(gameState, commonParentId);
 		middle::Id containerBubbleId = commonParentIsMultiplication ?
 			middle::getParent(gameState, commonParentId) : commonParentId;
 
 		if (containerBubbleId.index == middle::UNASSIGNED) {
-			cancelled = true;
-			return;
+			return false;
 		}
 		middle::Id compressedBubbleId = createMultiplicationCompressedShape(gameState, containerBubbleId, commonFactorId);
 		if (compressedBubbleId.index == middle::UNASSIGNED) {
+			return false;
+		}
+		return true;
+	}
+
+	void CompressCommonFactor::execute(middle::GameState* gameState)
+	{
+		if (!isDoable(gameState)) {
 			cancelled = true;
 			return;
 		}
+		middle::Id commonFactorId = inputs[ID_COMMON_FACTOR];
+
+		// find common factor container bubble
+		middle::Id commonParentId = middle::getParent(gameState, commonFactorId);
+		bool commonParentIsMultiplication = middle::getComp<components::BubbleMultiplyComponent>(gameState, commonParentId);
+		middle::Id containerBubbleId = commonParentIsMultiplication ?
+			middle::getParent(gameState, commonParentId) : commonParentId;
+
+		middle::Id compressedBubbleId = createMultiplicationCompressedShape(gameState, containerBubbleId, commonFactorId);
 		middle::executeAction<middle::EditorActionRegisterId>(gameState, this, compressedBubbleId);
 
 		// common factor that links
@@ -1162,14 +1292,42 @@ namespace bubbleActions {
 		inputs.push_back(commonFactorId);
 	}
 
-	void CompressPowers::execute(middle::GameState* gameState)
+	bool CompressPowers::isDoable(middle::GameState* gameState)
 	{
 		middle::Id commonFactorId = inputs[ID_COMMON_FACTOR];
 		middle::Id parentId = middle::getParent(gameState, commonFactorId);
-		if (parentId.index == middle::UNASSIGNED) {
+		middle::Id baseId, exponentId, replacementShapeId, targetId;
+
+		if (bubble::isPowerBubble(gameState, parentId)) {
+			bubble::getPowerBaseAndExponent(gameState, parentId, baseId, exponentId);
+			if (commonFactorId == baseId) {
+				return commonBaseReplacementIsDoable(gameState, commonFactorId);
+			}
+			else if (commonFactorId == exponentId) {
+				if (powPowReplacementShapeIsDoable(gameState, commonFactorId)) {
+					return true;
+				}
+				if (commonExponentReplacmentShapeIsDoable(gameState, commonFactorId)) {
+					return true;
+				}
+				return false;
+			}
+		}
+		else if (bubble::isMultiplication(gameState, parentId)) {
+			return compressedMultiplicationPowerShapeIsDoable(gameState, commonFactorId);
+		}
+
+		return false;
+	}
+
+	void CompressPowers::execute(middle::GameState* gameState)
+	{
+		if (!isDoable(gameState)) {
 			cancelled = true;
 			return;
 		}
+		middle::Id commonFactorId = inputs[ID_COMMON_FACTOR];
+		middle::Id parentId = middle::getParent(gameState, commonFactorId);
 
 		middle::Id baseId, exponentId, replacementShapeId, targetId;
 		if (bubble::isPowerBubble(gameState, parentId)) {
@@ -1178,8 +1336,10 @@ namespace bubbleActions {
 				replacementShapeId = createCommonBaseReplacementShape(gameState, commonFactorId);
 			}
 			else if (commonFactorId == exponentId) {
-				replacementShapeId = createPowPowReplacmentShape(gameState, commonFactorId);
-				if (replacementShapeId.index == middle::UNASSIGNED) {
+				if (powPowReplacementShapeIsDoable(gameState, commonFactorId)) {
+					replacementShapeId = createPowPowReplacmentShape(gameState, commonFactorId);
+				}
+				else {
 					replacementShapeId = createCommonExponentReplacementShape(gameState, commonFactorId);
 				}
 			}
@@ -1196,7 +1356,7 @@ namespace bubbleActions {
 			outputs.push_back(replacementShapeId);
 		}
 		else {
-			cancelled = true;
+			assert(false);
 		}
 	}
 
@@ -1213,25 +1373,34 @@ namespace bubbleActions {
 	{
 		inputs.push_back(recieverShapeId);
 	}
+	bool MulOne::isDoable(middle::GameState* gameState)
+	{
+		middle::Id recieverShapeId = inputs[ID_RECIEVER];
+		middle::MiddleMan& shape = middle::getShape(gameState, recieverShapeId.index);
+		auto bubble = middle::getComponent<components::BubbleComponent>(shape);
+		if (!bubble) {
+			return false;
+		}
+		if (middle::getComponent<components::TopDogBubbleTag>(shape)) {
+			return false;
+		}
+		middle::Id parentId = middle::getParent(gameState, recieverShapeId);
+		if (parentId.index == middle::UNASSIGNED) {
+			return false;
+		}
+		return true;
+	}
 	void MulOne::execute(middle::GameState* gameState)
 	{
+		if (!isDoable(gameState)) {
+			cancelled = true;
+			return;
+		}
 		middle::Id recieverShapeId = inputs[ID_RECIEVER];
 
 		middle::MiddleMan& shape = middle::getShape(gameState, recieverShapeId.index);
 		auto bubble = middle::getComponent<components::BubbleComponent>(shape);
-		if (!bubble) {
-			cancelled = true;
-			return;
-		}
-		if (middle::getComponent<components::TopDogBubbleTag>(shape)) {
-			cancelled = true;
-			return;
-		}
 		middle::Id parentId = middle::getParent(gameState, recieverShapeId);
-		if (parentId.index == middle::UNASSIGNED) {
-			cancelled = true;
-			return;
-		}
 		midMath::Vector3 targetPos = middle::getGlobalPosition(gameState, recieverShapeId);
 		middle::MiddleMan newUnitProto = bubble::newUnit(gameState, targetPos);
 		middle::MiddleMan& newUnit = middle::registerShape(gameState, newUnitProto);
@@ -1259,6 +1428,11 @@ namespace bubbleActions {
 	}
 
 
+	bool MulNegativeOne::isDoable(middle::GameState* gameState)
+	{
+		return true;
+	}
+
 	void MulNegativeOne::execute(middle::GameState* gameState)
 	{
 		middle::Id recieverShapeId = inputs[ID_RECIEVER];
@@ -1285,6 +1459,11 @@ namespace bubbleActions {
 			actions.back()->undo(gameState);
 			actions.pop_back();
 		}
+	}
+
+	bool NewAdditionTerm::isDoable(middle::GameState* gameState)
+	{
+		return true;
 	}
 
 	void NewAdditionTerm::execute(middle::GameState* gameState)
@@ -1328,6 +1507,11 @@ namespace bubbleActions {
 		}
 	}
 
+	bool NewMultiplicationTerm::isDoable(middle::GameState* gameState)
+	{
+		return true;
+	}
+
 	void NewMultiplicationTerm::execute(middle::GameState* gameState)
 	{
 		middle::Id newTermId = inputs[ID_NEW_TERM];
@@ -1368,6 +1552,11 @@ namespace bubbleActions {
 			actions.back()->undo(gameState);
 			actions.pop_back();
 		}
+	}
+
+	bool NewPowerTerm::isDoable(middle::GameState* gameState)
+	{
+		return true;
 	}
 
 	void NewPowerTerm::execute(middle::GameState* gameState)
@@ -1420,7 +1609,7 @@ namespace bubbleActions {
 		return bubble != nullptr;
 	}
 
-	void Bubblify::execute(middle::GameState* gameState)
+	bool Bubblify::isDoable(middle::GameState* gameState)
 	{
 		middle::Id id = inputs[ID_TO_BUBBLIFY];
 		midMath::Vector3 targetPos = middle::getGlobalPosition(gameState, id);
@@ -1434,15 +1623,31 @@ namespace bubbleActions {
 			targetId = middle::getParent(gameState, id);
 			if (targetId.index == middle::UNASSIGNED) {
 				cancelled = true;
-				return;
+				return false;
 			}
 			parentId = middle::getParent(gameState, targetId);
 			if (parentId.index == middle::UNASSIGNED) {
-				cancelled = true;
-				return;
+				return false;
 			}
 		}
+		return true;
+	}
 
+	void Bubblify::execute(middle::GameState* gameState)
+	{
+		if (!isDoable(gameState)) {
+			cancelled = true;
+			return;
+		}
+		middle::Id id = inputs[ID_TO_BUBBLIFY];
+		midMath::Vector3 targetPos = middle::getGlobalPosition(gameState, id);
+		middle::Id targetId;
+		if (parentIsBubble(gameState, id)) {
+			targetId = id;
+		}
+		else {
+			targetId = middle::getParent(gameState, id);
+		}
 
 		middle::MiddleMan bubbleProto = bubble::newBubble(gameState, targetPos);
 		auto registerBubble = middle::executeAction<middle::EditorActionRegisterShape>(gameState, this, bubbleProto);
@@ -1450,9 +1655,7 @@ namespace bubbleActions {
 
 		middle::Id copyTargetId = middle::deepCopyShapeGlobalCoordinates(gameState, targetId);
 		middle::executeAction<middle::EditorActionRegisterId>(gameState, this, copyTargetId);
-
 		middle::executeAction<middle::EditorActionReparent>(gameState, this, outputs.back().index, copyTargetId.index);
-
 		middle::executeAction<Replace>(gameState, this, targetId, outputs.back());
 
 		queueSound(gameState, bubbleSounds::BUBBLIFY_SOUND);
@@ -1467,13 +1670,9 @@ namespace bubbleActions {
 	}
 
 	middle::Id simplifyToZero(middle::GameState* gameState, middle::Id bubbleId) {
-		std::unordered_map<std::string, int>randomVars;
-		int counter = 2;
-		bubble::generateRandomVariablesValues(gameState, bubbleId, randomVars, counter);
-		bubble::BubbleValue value = bubble::calculateBubbleValue(gameState, bubbleId, randomVars);
-
-		const float epsilon = 1e-4f;
-		if (std::abs(value.scale) < epsilon) {
+		auto value = calculateBubbleValueWithRandomVariables(gameState, bubbleId);
+		if (isValueZero(value))
+		{
 			midMath::Vector3 targetPos = middle::getGlobalPosition(gameState, bubbleId);
 			auto bubbleProto = bubble::newBubble(gameState, targetPos);
 			auto& result = middle::registerShape(gameState, bubbleProto);
@@ -1483,20 +1682,11 @@ namespace bubbleActions {
 		return middle::Id();
 	}
 
-	middle::Id simplifyToOneOrNegativeOne(middle::GameState* gameState, middle::Id bubbleId) {
-		std::unordered_map<std::string, int>randomVars;
-		int counter = 2;
-		bubble::generateRandomVariablesValues(gameState, bubbleId, randomVars, counter);
-		bubble::BubbleValue value = bubble::calculateBubbleValue(gameState, bubbleId, randomVars);
 
-		const float epsilon = 1e-4f;
-		float absValue = std::abs(value.scale);
-		bool valueIsOne = false;
-		if (std::abs(absValue - 1) < epsilon) {
-			valueIsOne = true;
-		}
 
-		if (valueIsOne) {
+	middle::Id simplifyToOneOrNegativeOne(middle::GameState* gameState, middle::Id bubbleId, const bubble::BubbleValue& value) {
+
+		if (isValueOneOrNegativeOne(value)) {
 			midMath::Vector3 targetPos = middle::getGlobalPosition(gameState, bubbleId);
 			middle::MiddleMan unitProto = bubble::newUnit(gameState, targetPos);
 			middle::MiddleMan bubbleProto = bubble::newBubble(gameState, targetPos);
@@ -1523,7 +1713,7 @@ namespace bubbleActions {
 	}
 
 
-	void Simplify::execute(middle::GameState* gameState)
+	bool Simplify::isDoable(middle::GameState* gameState)
 	{
 		middle::Id id = inputs[ID_TO_SIMPLIFY];
 		auto& shape = middle::getShape(gameState, id.index);
@@ -1531,9 +1721,31 @@ namespace bubbleActions {
 		// if its a variable bubble,  don't simplify
 		auto bubbleVariable = middle::getComponent<components::BubbleVariable>(shape);
 		if (bubbleVariable) {
-			cancelled = true;
-			return;
+			return false;
 		}
+		if (bubble::isBubbleWithValueOne(gameState, id)) {
+			middle::Id parentId = middle::getParent(gameState, id);
+			auto& parentShape = middle::getShape(gameState, parentId.index);
+			if (!middle::getComponent<components::BubbleMultiplyComponent>(parentShape)) {
+				return false;
+			}
+		}
+		else {
+			middle::Id replacementShapeId = simplifyToSame(gameState, shape.id);
+			if (replacementShapeId.index == middle::UNASSIGNED) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	void Simplify::execute(middle::GameState* gameState)
+	{
+		middle::Id id = inputs[ID_TO_SIMPLIFY];
+		auto& shape = middle::getShape(gameState, id.index);
+
+		// if its a variable bubble,  don't simplify
+		auto bubbleVariable = middle::getComponent<components::BubbleVariable>(shape);
 
 		if (bubble::isBubbleWithValueOne(gameState, id)) {
 			middle::Id parentId = middle::getParent(gameState, id);
@@ -1547,17 +1759,9 @@ namespace bubbleActions {
 				deleteAction->execute(gameState);
 				actions.push_back(std::move(deleteAction));
 			}
-			else {
-				cancelled = true;
-				return;
-			}
 		}
 		else {
 			middle::Id replacementShapeId = simplifyToSame(gameState, shape.id);
-			if (replacementShapeId.index == middle::UNASSIGNED) {
-				cancelled = true;
-				return;
-			}
 
 			auto registerAction = std::make_unique<middle::EditorActionRegisterId>(replacementShapeId);
 			registerAction->execute(gameState);
@@ -1579,8 +1783,27 @@ namespace bubbleActions {
 		}
 	}
 
+	bool Cancel::isDoable(middle::GameState* gameState)
+	{
+		middle::Id id = inputs[ID_TO_CANCEL];
+		auto value = calculateBubbleValueWithRandomVariables(gameState, id);
+		tempValue = value.scale;
+		if (isValueOneOrNegativeOne(value)) {
+			return true;
+		}
+		if (isValueZero(value)) {
+			return true;
+		}
+		return false;
+	}
+
 	void Cancel::execute(middle::GameState* gameState)
 	{
+		if (!isDoable(gameState)) {
+			cancelled = true;
+			return;
+		}
+
 		auto& shape = middle::getShape(gameState, inputs[ID_TO_CANCEL].index);
 
 		auto bubble = middle::getComponent<components::BubbleComponent>(shape);
@@ -1588,17 +1811,15 @@ namespace bubbleActions {
 
 		middle::Id parentId = middle::getParent(gameState, shape.id);
 
-		if (bubble) {
-			replacementShapeId = simplifyToOneOrNegativeOne(gameState, shape.id);
+		bubble::BubbleValue value = { tempValue };
 
-			if (replacementShapeId.index == middle::UNASSIGNED) {
+		if (bubble) {
+			if (isValueOneOrNegativeOne(value)) {
+				replacementShapeId = simplifyToOneOrNegativeOne(gameState, shape.id, value);
+			}
+			else if (isValueZero(value)) {
 				replacementShapeId = simplifyToZero(gameState, shape.id);
 			}
-		}
-
-		if (replacementShapeId.index == middle::UNASSIGNED) {
-			cancelled = true;
-			return;
 		}
 
 		auto registerAction = std::make_unique<middle::EditorActionRegisterId>(replacementShapeId);
@@ -1630,16 +1851,15 @@ namespace bubbleActions {
 
 
 
-	void Substitute::execute(middle::GameState* gameState)
+	bool Substitute::isDoable(middle::GameState* gameState)
 	{
 		middle::Id shapeToInsertId = inputs[ID_SUBSTITUTE];
 		middle::Id shapeToReplaceId = inputs[ID_TO_SUBSTITUTE];
-
 		middle::Id equalsParentId = middle::getParent(gameState, shapeToInsertId);
 		if (equalsParentId.index == middle::UNASSIGNED || !bubble::isEqualsBubble(gameState, equalsParentId)) {
-			cancelled = true;
-			return;
+			return false;
 		}
+
 		std::vector<middle::Id>children;
 		middle::getChildren(gameState, equalsParentId, children);
 		// find other , equals should have 2 children
@@ -1653,15 +1873,25 @@ namespace bubbleActions {
 		}
 
 		bool matching = bubble::matchingBubbles(gameState, shapeToReplaceId, otherId);
-		if (matching) {
-			middle::Id copyId = middle::deepCopyShapeGlobalCoordinates(gameState, shapeToInsertId);
-			middle::executeAction<middle::EditorActionRegisterId>(gameState, this, copyId);
-			middle::executeAction<Replace>(gameState, this, shapeToReplaceId, copyId);
+		if (!matching) {
+			return false;
 		}
-		else {
+
+		return true;
+	}
+
+	void Substitute::execute(middle::GameState* gameState)
+	{
+		if (!isDoable(gameState)) {
 			cancelled = true;
 			return;
 		}
+		middle::Id shapeToInsertId = inputs[ID_SUBSTITUTE];
+		middle::Id shapeToReplaceId = inputs[ID_TO_SUBSTITUTE];
+
+		middle::Id copyId = middle::deepCopyShapeGlobalCoordinates(gameState, shapeToInsertId);
+		middle::executeAction<middle::EditorActionRegisterId>(gameState, this, copyId);
+		middle::executeAction<Replace>(gameState, this, shapeToReplaceId, copyId);
 
 		queueSound(gameState, bubbleSounds::ADD_TERM_SOUND);
 	}
@@ -1674,15 +1904,50 @@ namespace bubbleActions {
 		}
 	}
 
-	void SubstituteFunction::execute(middle::GameState* gameState)
+	bool SubstituteFunction::isDoable(middle::GameState* gameState)
 	{
 		middle::Id functionToReplaceId = inputs[ID_TO_SUBSTITUTE];
 		middle::Id functionBodyId = inputs[ID_FUNCTION_BODY];
 		middle::Id equalsParentId = middle::getParent(gameState, functionBodyId);
 		if (equalsParentId.index == middle::UNASSIGNED || !bubble::isEqualsBubble(gameState, equalsParentId)) {
+			return false;
+		}
+
+		std::vector<middle::Id>children;
+		middle::getChildren(gameState, equalsParentId, children);
+		// find other , equals should have 2 children
+		assert(children.size() == 2);
+		middle::Id otherId;
+		for (middle::Id childId : children) {
+			if (childId != functionBodyId) {
+				otherId = childId;
+				break;
+			}
+		}
+
+		middle::Id definitionId = otherId;
+		// get definitionLabel from comp
+		auto definitionFuncComp = middle::getComp<components::BubbleFunctionComponent>(gameState, definitionId);
+		auto funcComp = middle::getComp<components::BubbleFunctionComponent>(gameState, functionToReplaceId);
+		if (!definitionFuncComp || !funcComp) {
+			return false;
+		}
+		// if funcs have different labels return, cancel
+		if (funcComp->label != definitionFuncComp->label) {
+			return false;
+		}
+		return true;
+	}
+
+	void SubstituteFunction::execute(middle::GameState* gameState)
+	{
+		if (!isDoable(gameState)) {
 			cancelled = true;
 			return;
 		}
+		middle::Id functionToReplaceId = inputs[ID_TO_SUBSTITUTE];
+		middle::Id functionBodyId = inputs[ID_FUNCTION_BODY];
+		middle::Id equalsParentId = middle::getParent(gameState, functionBodyId);
 		std::vector<middle::Id>children;
 		middle::getChildren(gameState, equalsParentId, children);
 		// find other , equals should have 2 children
@@ -1695,18 +1960,7 @@ namespace bubbleActions {
 			}
 		}
 		middle::Id definitionId = otherId;
-		// get definitionLabel from comp
-		auto definitionFuncComp = middle::getComp<components::BubbleFunctionComponent>(gameState, definitionId);
-		auto funcComp = middle::getComp<components::BubbleFunctionComponent>(gameState, functionToReplaceId);
-		if (!definitionFuncComp || !funcComp) {
-			cancelled = true;
-			return;
-		}
-		// if funcs have different labels return, cancel
-		if (funcComp->label != definitionFuncComp->label) {
-			cancelled = true;
-			return;
-		}
+
 		// get input ids
 		std::vector<middle::Id>inputChildren;
 		middle::getChildren(gameState, functionToReplaceId, inputChildren);
@@ -1756,6 +2010,11 @@ namespace bubbleActions {
 			actions.back()->undo(gameState);
 			actions.pop_back();
 		}
+	}
+
+	bool InsertAsXOverX::isDoable(middle::GameState* gameState)
+	{
+		return true;
 	}
 
 	void InsertAsXOverX::execute(middle::GameState* gameState)
@@ -1823,6 +2082,11 @@ namespace bubbleActions {
 		}
 	}
 
+	bool InsertAsXMinusX::isDoable(middle::GameState* gameState)
+	{
+		return true;
+	}
+
 	void InsertAsXMinusX::execute(middle::GameState* gameState)
 	{
 		middle::Id shapeToAddIntoId = inputs[ID_TO_ADD_INTO];
@@ -1882,6 +2146,11 @@ namespace bubbleActions {
 	}
 
 
+	bool CopyAsHelper::isDoable(middle::GameState* gameState)
+	{
+		return true;
+	}
+
 	void CopyAsHelper::execute(middle::GameState* gameState)
 	{
 		middle::Id shapeToCopyId = inputs[ID_TO_COPY];
@@ -1910,6 +2179,11 @@ namespace bubbleActions {
 		middle::deleteShapeRecursive(gameState, copyShapeId.index);
 	}
 
+
+	bool CopyToInventory::isDoable(middle::GameState* gameState)
+	{
+		return true;
+	}
 
 	void CopyToInventory::execute(middle::GameState* gameState)
 	{
@@ -1965,7 +2239,7 @@ namespace bubbleActions {
 		inputs.push_back(summationId);
 	}
 
-	void ExpandSummation::execute(middle::GameState* gameState)
+	bool ExpandSummation::isDoable(middle::GameState* gameState)
 	{
 		middle::Id summationId = inputs[ID_SUMMATION];
 
@@ -1983,17 +2257,37 @@ namespace bubbleActions {
 
 		// generating should return empty map for both index and upper limit...
 		// if not we return since there are unknown variables
-		std::unordered_map<std::string, int>varMapIndex;
 		int valueCounter = 0;
-		bubble::generateRandomVariablesValues(gameState, indexValueId, varMapIndex, valueCounter);
-		bubble::generateRandomVariablesValues(gameState, upperLimitId, varMapIndex, valueCounter);
-		if (varMapIndex.size() > 0) {
+		bubble::generateRandomVariablesValues(gameState, indexValueId, tempVarMapIndex, valueCounter);
+		bubble::generateRandomVariablesValues(gameState, upperLimitId, tempVarMapIndex, valueCounter);
+		if (tempVarMapIndex.size() > 0) {
+			return false;
+		}
+		return true;
+	}
+
+	void ExpandSummation::execute(middle::GameState* gameState)
+	{
+		if (isDoable(gameState)) {
 			cancelled = true;
 			return;
 		}
+		middle::Id summationId = inputs[ID_SUMMATION];
 
-		bubble::BubbleValue indexValue = bubble::calculateBubbleValue(gameState, indexValueId, varMapIndex);
-		bubble::BubbleValue upperLimitValue = bubble::calculateBubbleValue(gameState, upperLimitId, varMapIndex);
+		middle::Id parentId = middle::getParent(gameState, summationId);
+		middle::Id indexId, upperLimitId, summandId;
+		bubble::getSummationIndexLimitSummand(gameState, summationId, indexId, upperLimitId, summandId);
+
+		// get index value
+		std::vector<middle::Id>indexChildren;
+		middle::getChildren(gameState, indexId, indexChildren);
+		assert(indexChildren.size() == 2);
+		middle::Id indexValueId = indexChildren[components::SummationIndexRole::INDEX_VALUE];
+
+		midMath::Vector3 targetPos = middle::getGlobalPosition(gameState, summationId);
+
+		bubble::BubbleValue indexValue = bubble::calculateBubbleValue(gameState, indexValueId, tempVarMapIndex);
+		bubble::BubbleValue upperLimitValue = bubble::calculateBubbleValue(gameState, upperLimitId, tempVarMapIndex);
 
 
 		middle::Id summandCopyId = middle::deepCopyShapeGlobalCoordinates(gameState, summandId);
@@ -2059,4 +2353,4 @@ namespace bubbleActions {
 		}
 	}
 
-}
+	}

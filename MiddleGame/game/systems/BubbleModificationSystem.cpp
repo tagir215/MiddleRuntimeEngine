@@ -244,7 +244,7 @@ public:
 			auto configs = *configsIt;
 
 			if (gameState->bubbleAlgebraState.bubbleActions.size() > 0) {
-				if (gameState->bubbleAlgebraState.bubbleActions.back()->cancelled) {
+				if (!gameState->bubbleAlgebraState.bubbleActions.back()->isDoable(gameState)) {
 					++configs->allowedMoves;
 					queueSound(gameState, bubbleSounds::ERROR_SOUND);
 					middle::queueAction(gameState, std::make_shared<middle::CustomAction>([](middle::GameState* gameState) {

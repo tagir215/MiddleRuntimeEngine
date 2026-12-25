@@ -30,6 +30,7 @@ namespace bubbleActions{
 
 	class BubbleAction : public middle::EditorActionContainer {
 	public:
+		bool cancelled = false;
 		std::vector<middle::Id>inputs;
 		std::vector<middle::Id>outputs;
 	};
@@ -52,6 +53,8 @@ namespace bubbleActions{
 		Cancel(middle::Id id) {
 			this->inputs.push_back(id);
 		}
+		float tempValue;
+		bool isDoable(middle::GameState* gameState) override;
 		void execute(middle::GameState* gameState) override;
 		void undo(middle::GameState* gameState) override;
 	};
@@ -64,6 +67,7 @@ namespace bubbleActions{
 		Simplify(middle::Id id) {
 			inputs.push_back(id);
 		}
+		bool isDoable(middle::GameState* gameState) override;
 		void execute(middle::GameState* gameState) override;
 		void undo(middle::GameState* gameState) override;
 	};
@@ -76,6 +80,7 @@ namespace bubbleActions{
 		Bubblify(middle::Id id) {
 			inputs.push_back(id);
 		}
+		bool isDoable(middle::GameState* gameState) override;
 		void execute(middle::GameState* gameState) override;
 		void undo(middle::GameState* gameState) override;
 	};
@@ -120,6 +125,7 @@ namespace bubbleActions{
 			ID_RESULT_MULTIPLICATION
 		};
 		MulOne(middle::Id recieverShapeId);
+		bool isDoable(middle::GameState* gameState) override;
 		void execute(middle::GameState* gameState) override;
 		void undo(middle::GameState* gameState) override;
 	};
@@ -135,6 +141,7 @@ namespace bubbleActions{
 		MulNegativeOne(middle::Id recieverShapeId) {
 			inputs.push_back(recieverShapeId);
 		}
+		bool isDoable(middle::GameState* gameState) override;
 		void execute(middle::GameState* gameState) override;
 		void undo(middle::GameState* gameState) override;
 	};
@@ -169,6 +176,7 @@ namespace bubbleActions{
 			ID_RESULT_MULTIPLICATION
 		};
 		ExecuteMultiplication(middle::Id shapeToCopyId, middle::Id shapeToCopyIntoId);
+		bool isDoable(middle::GameState* gameState) override;
 		void execute(middle::GameState* gameState) override;
 		void undo(middle::GameState* gameState) override;
 	};
@@ -182,6 +190,9 @@ namespace bubbleActions{
 			ID_RESULT_SUMMATION
 		};
 		ExpandSummation(middle::Id summationId);
+
+		std::unordered_map<std::string, int>tempVarMapIndex;
+		bool isDoable(middle::GameState* gameState) override;
 		void execute(middle::GameState* gameState) override;
 		void undo(middle::GameState* gameState) override;
 	};
@@ -196,6 +207,7 @@ namespace bubbleActions{
 			ID_RESULT_ADDITION
 		};
 		ExecuteAddition(middle::Id shapeToAddId, middle::Id shapeToAddIntoId);
+		bool isDoable(middle::GameState* gameState) override;
 		void execute(middle::GameState* gameState) override;
 		void undo(middle::GameState* gameState) override;
 	};
@@ -209,6 +221,7 @@ namespace bubbleActions{
 		enum OutputRoles {
 			ID_RESULT_MULTIPLICATION
 		};
+		bool isDoable(middle::GameState* gameState) override;
 		ExecutePower(middle::Id idA, middle::Id idB) {
 			inputs.push_back(idA);
 			inputs.push_back(idB);
@@ -227,6 +240,7 @@ namespace bubbleActions{
 			ID_RESULT_PARENT_OF_POPPED
 		};
 		Pop(middle::Id id);
+		bool isDoable(middle::GameState* gameState) override;
 		void execute(middle::GameState* gameState) override;
 		void undo(middle::GameState* gameState) override;
 	};
@@ -254,6 +268,7 @@ namespace bubbleActions{
 			ID_RESULT_COMPRESSED
 		};
 		CompressCommonFactor(middle::Id containerShape);
+		bool isDoable(middle::GameState* gameState) override;
 		void execute(middle::GameState* gameState) override;
 		void undo(middle::GameState* gameState) override;
 	};
@@ -267,6 +282,7 @@ namespace bubbleActions{
 			ID_RESULT_COMPRESSED
 		};
 		CompressPowers(middle::Id commonExponentId);
+		bool isDoable(middle::GameState* gameState) override;
 		void execute(middle::GameState* gameState) override;
 		void undo(middle::GameState* gameState) override;
 	};
@@ -286,6 +302,7 @@ namespace bubbleActions{
 			inputs.push_back(newTermId);
 			this->targetPosition = targetPosition;
 		}
+		bool isDoable(middle::GameState* gameState) override;
 		void execute(middle::GameState* gameState) override;
 		void undo(middle::GameState* gameState) override;
 	};
@@ -305,6 +322,7 @@ namespace bubbleActions{
 			inputs.push_back(newTermId);
 			this->targetPosition = targetPosition;
 		}
+		bool isDoable(middle::GameState* gameState) override;
 		void execute(middle::GameState* gameState) override;
 		void undo(middle::GameState* gameState) override;
 	};
@@ -324,6 +342,7 @@ namespace bubbleActions{
 			inputs.push_back(newTermId);
 			this->targetPosition = targetPosition;
 		}
+		bool isDoable(middle::GameState* gameState) override;
 		void execute(middle::GameState* gameState) override;
 		void undo(middle::GameState* gameState) override;
 	};
@@ -343,6 +362,7 @@ namespace bubbleActions{
 			inputs.push_back(newTermId);
 			this->targetPos = targetPosition;
 		}
+		bool isDoable(middle::GameState* gameState) override;
 		void execute(middle::GameState* gameState) override;
 		void undo(middle::GameState* gameState) override;
 	};
@@ -362,6 +382,7 @@ namespace bubbleActions{
 			inputs.push_back(newTermId);
 			this->targetPos = targetPosition;
 		}
+		bool isDoable(middle::GameState* gameState) override;
 		void execute(middle::GameState* gameState) override;
 		void undo(middle::GameState* gameState) override;
 	};
@@ -379,6 +400,7 @@ namespace bubbleActions{
 			inputs.push_back(shapeToReplaceId);
 			inputs.push_back(shapeToInsertId);
 		}
+		bool isDoable(middle::GameState* gameState) override;
 		void execute(middle::GameState* gameState) override;
 		void undo(middle::GameState* gameState) override;
 	};
@@ -396,6 +418,7 @@ namespace bubbleActions{
 			inputs.push_back(functionToReplaceId);
 			inputs.push_back(functionBodyId);
 		}
+		bool isDoable(middle::GameState* gameState) override;
 		void execute(middle::GameState* gameState) override;
 		void undo(middle::GameState* gameState) override;
 	};
@@ -413,6 +436,7 @@ namespace bubbleActions{
 			inputs.push_back(inventoryId);
 			inputs.push_back(id);
 		}
+		bool isDoable(middle::GameState* gameState) override;
 		void execute(middle::GameState* gameState) override;
 		void undo(middle::GameState* gameState) override;
 	};
@@ -432,6 +456,7 @@ namespace bubbleActions{
 			inputs.push_back(shapeToCopyId);
 			this->targetPosition = targetPosition;
 		}
+		bool isDoable(middle::GameState* gameState) override;
 		void execute(middle::GameState* gameState) override;
 		void undo(middle::GameState* gameState) override;
 	};

@@ -50,7 +50,7 @@ namespace equlab {
 
 	void AddUnit::execute(middle::GameState* gameState) {
 		if (parentId.index == middle::UNASSIGNED) {
-			cancelled = true;
+			// move to isDoable
 			return;
 		}
 
@@ -75,7 +75,6 @@ namespace equlab {
 
 	void Negate::execute(middle::GameState* gameState) {
 		if (id.index == middle::UNASSIGNED) {
-			cancelled = true;
 			return;
 		}
 		middle::Id replacementShapeId = bubbleActions::createNegatedReplacementShape(gameState, id);
@@ -96,7 +95,7 @@ namespace equlab {
 
 	void Invert::execute(middle::GameState* gameState) {
 		if (id.index == middle::UNASSIGNED) {
-			cancelled = true;
+			// move to isDoable
 			return;
 		}
 		middle::Id replacementShapeId = bubbleActions::createInverseReplacementShape(gameState, id);
@@ -126,7 +125,7 @@ namespace equlab {
 			std::vector<middle::Id>children;
 			middle::getChildren(gameState, id, children);
 			if (children.size() > 0) {
-				cancelled = true;
+				// move to isDoable
 				return;
 			}
 			else {
@@ -137,7 +136,7 @@ namespace equlab {
 			}
 		}
 		else {
-			cancelled = true;
+			// move to isDoable
 		}
 	}
 	void AddLabelCharacterToVariable::undo(middle::GameState* gameState) {
@@ -156,7 +155,7 @@ namespace equlab {
 			std::vector<middle::Id>children;
 			middle::getChildren(gameState, id, children);
 			if (children.size() > 0) {
-				cancelled = true;
+				// move to isDoable
 				return;
 			}
 			else {
@@ -169,7 +168,7 @@ namespace equlab {
 			}
 		}
 		else {
-			cancelled = true;
+			// move to isDoable
 		}
 	}
 	void AddLabelToFunction::undo(middle::GameState* gameState) {
@@ -336,13 +335,13 @@ namespace equlab {
 		auto& shapeA = middle::getShape(gameState, bubbleIdA.index);
 		auto& shapeB = middle::getShape(gameState, bubbleIdB.index);
 		if (!middle::getComponent<components::BubbleComponent>(shapeA) || !middle::getComponent<components::BubbleComponent>(shapeB)) {
-			cancelled = true;
+			// move to isDoable
 			return;
 		}
 		middle::Id parentIdA = middle::getParent(gameState, bubbleIdA);
 		middle::Id parentIdB = middle::getParent(gameState, bubbleIdB);
 		if (parentIdA != parentIdB) {
-			cancelled = true;
+			// move to isDoable
 			return;
 		}
 
