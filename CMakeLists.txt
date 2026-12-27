@@ -45,7 +45,7 @@ file(GLOB HEADERS "${MIDDLE_GAME_DIR}/include/*.h")
 file(GLOB ENTITIES_HEADERS "${MIDDLE_GAME_DIR}/game/middleEntities/*.h")
 file(GLOB SYSTEM_SOURCES "${SYSTEMS_DIR}/*.cpp")
 file(GLOB COMPONENT_HEADERS "${MIDDLE_COMPONENTS_DIR}/*.h")
-file(GLOB COMPONENT_SOURCES "${MIDDLE_COMPONENTS_DIR}/MidComp/*.cpp")
+file(GLOB COMPONENT_SOURCES "${MIDDLE_COMPONENTS_DIR}/*.cpp")
 
 # library game, (it's not only game, TODO rename)
 add_library(game SHARED 

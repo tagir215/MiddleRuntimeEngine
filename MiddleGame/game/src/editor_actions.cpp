@@ -247,7 +247,7 @@ namespace middle {
 			newComponentFile(gameState, componentName);
 		}
 
-		shell_open_file(std::string(middlePaths::COMPONENT_FOLDER) + "/" + componentName + ".cpp");
+		shell_open_file(std::string(middlePaths::COMPONENT_FOLDER) + "/MidComp/" + componentName + ".cpp");
 
 		//TODO
 		std::string command = "python ../middle/editor_scripts/build_project.py";
