@@ -7,7 +7,7 @@
 namespace bubbleColors {
 	static Color BACKGROUND = WHITE;
 	static Color BUBBLE = { 190,190,190,255 };
-	static Color LOGIC = { 220,220,220,255 };
+	static Color LOGIC = ORANGE;
 	static Color CLOSED_GATE = { 220,30,30,255 };
 	static Color OPEN_GATE = { 30,200,30,255 };
 	static Color DUMMY_GATE = {100,100,100,255};

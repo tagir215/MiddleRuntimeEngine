@@ -99,7 +99,7 @@ public:
 		}
 		else if (middle::getComponent<components::BubblePowerComponent>(refParent)) {
 			auto doPower = std::make_shared<bubbleActions::ExecutePower>(refShape.id, intersectedShape.id);
-			auto powerAnimation = std::make_shared<bubbleAnimations::AdditionAnimation>(doPower);
+			auto powerAnimation = std::make_shared<bubbleAnimations::MultiplicationAnimation>(doPower);
 			bubble::queueBubbleAction(gameState, intersectedShape.id, powerAnimation);
 			return;
 		}

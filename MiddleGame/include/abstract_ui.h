@@ -1,4 +1,5 @@
 #pragma once
+#include <cstring>
 #include "middle_shape_utils.h"
 #include "middle_state.h"
 
@@ -129,6 +130,30 @@ namespace middleUI {
     _midguiSliderInt(lbl, value, min, max, builder)
 
 
+	static inline bool _midguiInputText(
+		const char* label,
+		char* buffer,
+		size_t bufferSize,
+		UiBuilder& builder
+	) {
+		size_t id = builder.midgui(InputText);
+		auto result = builder.getResult(id);
+		if (result != nullptr && buffer != nullptr && bufferSize > 0) {
+			const size_t copySize = result->stringVal.size() < bufferSize - 1
+				? result->stringVal.size()
+				: bufferSize - 1;
+			std::memcpy(buffer, result->stringVal.data(), copySize);
+			buffer[copySize] = '\0';
+		}
+		builder.label(label);
+		builder.string(buffer != nullptr ? buffer : "");
+		builder.setSize(bufferSize);
+		return result != nullptr && result->boolVal;
+	}
+#define midguiInputText(label, buffer, bufferSize) \
+	_midguiInputText(label, buffer, bufferSize, builder)
+
+
 	static inline void _midguiSeparator(UiBuilder& builder) {
 		builder.midgui(Separator);
 	}
@@ -199,10 +224,11 @@ namespace middleUI {
 		const char* label,
 		UiBuilder& builder
 	) {
-		size_t id = builder.midgui(BeginPopup);
-		auto result = builder.getResult(id);
+		builder.midgui(BeginPopup);
 		builder.label(label);
-		return result != nullptr && result->boolVal;
+		// Always emit the popup body. The renderer decides whether to draw it,
+		// keeping BeginPopup and EndPopup balanced in the same frame.
+		return true;
 	}
 #define midguiBeginPopup(lbl) _midguiBeginPopup(lbl, builder)
 

@@ -80,6 +80,22 @@ namespace bubbleAnimations {
 	};
 
 
+	//class PopAnimation : public BubbleAnimation {
+	//public:
+	//	enum Roles {
+	//		TO_POP,
+	//	};
+	//	int inputBChildIterationIndex = 0;
+	//	std::vector<middle::Id>inputBChildren;
+
+	//	void update(middle::GameState* gameState) override;
+
+	//	PopAnimation(ActionPtr action) {
+	//		this->action = action;
+	//	}
+
+	//	void update(middle::GameState* gameState) override;
+	//};
 
 
 

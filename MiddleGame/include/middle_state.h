@@ -40,7 +40,7 @@ namespace middleUI{
 		bool boolVal;
 		int intVal;
 		float floatVal;
-		const char* stringVal = nullptr;
+		std::string stringVal;
 		const char* const* items = nullptr;
 		int min, max;
 		size_t size;
