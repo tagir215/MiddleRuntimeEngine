@@ -5,15 +5,6 @@
 	X(todo)
 
 namespace components {
-	struct /*componentName*/ : public middle::Serializable{
-		template<typename V>
-		void reflect/*componentName*/(V& v) {
-#define X(f) v(#f, f);
-			/*COMPONENTNAME*/(X)
-#undef X
-		}
-	};
-
 	struct /*componentName*/ {
 
 	};
