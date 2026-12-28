@@ -19,8 +19,7 @@ public:
 	}
 
 	void editorUi(middle::GameState* gameState) {
-
-		middle::Id& editorConfigs = 
+		middle::Id& editorConfigs =
 			middle::findFirstShapeWithComp(gameState, middle::getTypeId<components::EditorConfigs>());
 
 		components::EditorConfigs* configs = nullptr;
@@ -29,11 +28,9 @@ public:
 			configs = middle::getComponent<components::EditorConfigs>(configShape);
 		}
 
-
 		using namespace middleUI;
-		static bool isWindowHovered = false;
-
 		START_MIDGUI(gameState);
+
 		midguiBegin("Control");
 		if (midguiButton("undo")) {
 			if (gameState->editorState.actionHistory.size() > 0) {
@@ -61,242 +58,183 @@ public:
 		}
 		midguiEnd();
 
-
-
 		midguiBegin("Editor");
-
-		static const char* items[] = {"SELECT MODE", "SPHERE MODE", "CONSTRAINT MODE", "CAMERA MODE", "LOOP_MODE"};
+		static const char* items[] = { "SELECT MODE", "SPHERE MODE", "CONSTRAINT MODE", "CAMERA MODE", "LOOP_MODE" };
 		int currentItem = static_cast<int>(gameState->editorState.creationMode);
 		int itemsSize = MID_ARRAYSIZE(items);
 		midguiCombo("Select things to add", items, currentItem, itemsSize);
 		gameState->editorState.creationMode = static_cast<middle::CreationMode>(currentItem);
-
-
 		midguiEnd();
 
-		//	// SCENE MANAGER
+		midguiBegin("Scene Manager");
+		midguiSeparator();
+		if (!gameState->sceneNames.empty()) {
+			std::string activeScene = "ActiveScene: " + gameState->activeSceneName;
+			midguiText(activeScene.c_str());
+		}
 
-		//midguiSeparator();
+		enum class SceneAction {
+			Load,
+			Import
+		};
+		static SceneAction sceneAction = SceneAction::Load;
 
-		//if (gameState->sceneNames.size() > 0) {
-		//	midguiText(("ActiveScene: " + gameState->activeSceneName).c_str());
-		//}
+		if (midguiButton("OPEN SCENE")) {
+			sceneAction = SceneAction::Load;
+			midguiOpenPopup("Scene Selector");
+		}
+		if (midguiButton("IMPORT SCENE")) {
+			sceneAction = SceneAction::Import;
+			midguiOpenPopup("Scene Selector");
+		}
 
-		//static int action = 0;
-		//int load = 1;
-		//int import = 2;
-		//// Add new scene button
-		//if (midguiButton("OPEN SCENE")) {
-		//	midguiOpenPopup("Scene Selector");
-		//	action = load;
-		//}
+		if (midguiBeginPopup("Scene Selector")) {
+			for (const auto& name : gameState->sceneNames) {
+				if (midguiButton(name.c_str())) {
+					if (sceneAction == SceneAction::Load) {
+						middle::queueAction(gameState, std::make_shared<middle::EditorActionLoadScene>(name));
+					}
+					else {
+						middle::queueEditorAction(gameState, std::make_shared<middle::EditorActionImportScene>("../assets/scenes/", name));
+					}
+					midguiCloseCurrentPopup();
+				}
+			}
+			midguiEndPopup();
+		}
 
+		if (midguiButton("IMPORT SHAPE")) {
+			midguiOpenPopup("Shape Selector");
+		}
+		if (midguiBeginPopup("Shape Selector")) {
+			for (const auto& name : gameState->shapeNames) {
+				if (midguiButton(name.c_str())) {
+					middle::queueEditorAction(gameState, std::make_shared<middle::EditorActionImportScene>("../assets/shapes/", name));
+					midguiCloseCurrentPopup();
+				}
+			}
+			midguiEndPopup();
+		}
 
-		//if (midguiButton("IMPORT SCENE")) {
-		//	midguiOpenPopup("Scene Selector");
-		//	action = import;
-		//}
+		if (midguiButton("ADD NEW SCENE")) {
+			midguiOpenPopup("New Scene Popup");
+		}
+		static char newSceneName[128] = "";
+		if (midguiBeginPopup("New Scene Popup")) {
+			middle::insertInputBlock(gameState, middle::InputBlockers::KEYBOARD_BLOCK);
+			midguiText("Enter new scene name:");
+			midguiInputText("##newSceneName", newSceneName, MID_ARRAYSIZE(newSceneName));
 
-		//if (midguiBeginPopup("Scene Selector")) {
+			if (midguiButton("Add")) {
+				if (newSceneName[0] != '\0') {
+					middle::queueAction(gameState, std::make_shared<middle::EditorActionNewScene>(newSceneName));
+					newSceneName[0] = '\0';
+					midguiCloseCurrentPopup();
+				}
+			}
+			midguiSameLine();
+			if (midguiButton("Cancel")) {
+				newSceneName[0] = '\0';
+				midguiCloseCurrentPopup();
+			}
+			midguiEndPopup();
+		}
 
-		//	for (int i = 0; i < gameState->sceneNames.size(); ++i) {
-		//		auto name = gameState->sceneNames[i];
-		//		if (midguiButton(name.c_str())) {
-		//			if (action == load) {
-		//				middle::queueAction(gameState, std::make_shared<middle::EditorActionLoadScene>(name));
-		//			}
-		//			if (action == import) {
-		//				middle::queueEditorAction(gameState, std::make_shared<middle::EditorActionImportScene>("../assets/scenes/", name));
-		//			}
+		if (midguiButton("Sync Generations")) {
+			middle::loopInstances(gameState, [gameState](int j, middle::MiddleMan& shape) {
+				auto loop = middle::getComponent<components::LoopSociety>(shape);
+				if (loop) {
+					for (int index = 0; index < loop->loopMemberIds.size(); ++index) {
+						loop->loopMemberIds[index] = gameState->ids[loop->loopMemberIds[index].index];
+					}
+					if (loop->parentLoopId.index != middle::UNASSIGNED) {
+						loop->parentLoopId = gameState->ids[loop->parentLoopId.index];
+					}
+				}
+				return true;
+			});
+		}
+		midguiEnd();
 
-		//			midguiCloseCurrentPopup();
-		//		}
-		//	}
+		midguiBegin("System Manager");
+		if (midguiButton("IMPORT SYSTEM")) {
+			midguiOpenPopup("System Selector");
+		}
+		if (midguiButton("IMPORT COMPONENT")) {
+			midguiOpenPopup("Component Selector");
+		}
 
-		//	midguiEndPopup();
-		//}
+		if (midguiBeginPopup("System Selector")) {
+			for (const auto& name : gameState->systemNames) {
+				if (midguiButton(name.c_str())) {
+					middle::queueEditorAction(gameState, std::make_shared<middle::EditorActionImportSystem>(name));
+					midguiCloseCurrentPopup();
+				}
+			}
+			midguiEndPopup();
+		}
 
-		//if (midguiButton("IMPORT SHAPE")) {
-		//	midguiOpenPopup("Shape Selector");
-		//}
+		if (midguiBeginPopup("Component Selector")) {
+			middle::insertInputBlock(gameState, middle::InputBlockers::MOUSE_BLOCK);
+			for (const auto& name : gameState->componentNames) {
+				if (midguiButton(name.c_str())) {
+					middle::queueEditorAction(
+						gameState,
+						std::make_shared<middle::EditorActionImportComponent>(name, middle::getSelectedShapes(gameState))
+					);
+					midguiCloseCurrentPopup();
+				}
+			}
+			midguiEndPopup();
+		}
 
-		//if (midguiBeginPopup("Shape Selector")) {
-		//	for (int i = 0; i < gameState->shapeNames.size(); ++i) {
-		//		auto name = gameState->shapeNames[i];
-		//		if (midguiButton(name.c_str())) {
-		//			middle::queueEditorAction(gameState, std::make_shared<middle::EditorActionImportScene>("../assets/shapes/", name));
-		//			midguiCloseCurrentPopup();
-		//		}
-		//	}
-		//	midguiEndPopup();
-		//}
+		if (midguiButton("ADD NEW SCRIPT")) {
+			midguiOpenPopup("New Script Popup");
+		}
+		static char newScriptName[128] = "";
+		if (midguiBeginPopup("New Script Popup")) {
+			middle::insertInputBlock(gameState, middle::InputBlockers::KEYBOARD_BLOCK);
+			midguiText("Enter new initSystem name:");
+			midguiInputText("##newScriptName", newScriptName, MID_ARRAYSIZE(newScriptName));
 
-		// Add new scene button
-		//if (midguiButton("ADD NEW SCENE")) {
-		//	midguiOpenPopup("New Scene Popup");
-		//}
+			static const char* systemItems[] = { "SYSTEM", "COMPONENT" };
+			static int selectedSystemItem = 0;
+			midguiCombo("Component or System?", systemItems, selectedSystemItem, MID_ARRAYSIZE(systemItems));
 
-		//// Popup for entering new scene name
-		//static char newSceneName[128] = ""; // buffer for scene name input
-		//if (midguiBeginPopup("New Scene Popup")) {
-		//	middle::insertInputBlock(gameState, middle::InputBlockers::KEYBOARD_BLOCK);
-
-		//	midguiText("Enter new scene name:");
-		//	ImGui::InputText("##newSceneName", newSceneName, IM_ARRAYSIZE(newSceneName));
-
-		//	if (ImGui::Button("Add")) {
-		//		if (strlen(newSceneName) > 0) {
-		//			// Add the new scene to the editor
-		//			middle::queueAction(gameState, std::make_shared<middle::EditorActionNewScene>(newSceneName));
-
-		//			// Clear buffer and close popup
-		//			newSceneName[0] = '\0';
-		//			ImGui::CloseCurrentPopup();
-		//		}
-		//	}
-		//	ImGui::SameLine();
-		//	if (ImGui::Button("Cancel")) {
-		//		newSceneName[0] = '\0';
-		//		ImGui::CloseCurrentPopup();
-		//	}
-
-		//	ImGui::EndPopup();
-		//}
-
-		//if (ImGui::Button("Sync Generations")) {
-		//	middle::loopInstances(gameState, [gameState](int j, middle::Shape& shape) {
-		//		auto loop = middle::getComponent<components::LoopSociety>(shape);
-		//		if (loop) {
-		//			for (int index = 0; index < loop->loopMemberIds.size(); ++index) {
-		//				loop->loopMemberIds[index] = gameState->ids[loop->loopMemberIds[index].index];
-		//			}
-		//			if (loop->parentLoopId.index != middle::UNASSIGNED) {
-		//				loop->parentLoopId = gameState->ids[loop->parentLoopId.index];
-		//			}
-		//		}
-		//		return true;
-		//		});
-		//}
-
-
-		//ImGui::Separator();
-
-		//ImGui::End();
-
-
-
-
-
-		//	// SCRIPT MANAGER
-
-		//	ImGui::Begin("System Manager");
-
-		//	// import SCRIPT
-		//	if (ImGui::Button("IMPORT SYSTEM")) {
-		//		ImGui::OpenPopup("System Selector");
-		//	}
-
-		//	// import COMPONENT
-		//	ImGui::Button("IMPORT COMPONENT");
-		//	if (ImGui::IsItemClicked(ImGuiMouseButton_Left)) {
-		//		ImGui::OpenPopup("Component Selector");
-		//	}
-
-
-		//	if (ImGui::BeginPopup("System Selector")) {
-
-		//		for (auto& name : gameState->systemNames) {
-		//			if (ImGui::Button(name.c_str())) {
-
-		//				middle::queueEditorAction(gameState, std::make_shared<middle::EditorActionImportSystem>(name));
-
-		//				ImGui::CloseCurrentPopup();
-		//			}
-		//		}
-
-		//		ImGui::EndPopup();
-		//	}
-
-
-		//	if (ImGui::BeginPopup("Component Selector")) {
-		//		middle::insertInputBlock(gameState, middle::InputBlockers::MOUSE_BLOCK);
-		//		for (auto& name : gameState->componentNames) {
-		//			if (ImGui::Button(name.c_str())) {
-		//				middle::queueEditorAction(gameState, std::make_shared<middle::EditorActionImportComponent>(name, middle::getSelectedShapes(gameState)));
-		//				ImGui::CloseCurrentPopup();
-		//			}
-		//		}
-
-		//		ImGui::EndPopup();
-		//	}
-
-		//	// Add new system button
-		//	if (ImGui::Button("ADD NEW SCRIPT")) {
-		//		ImGui::OpenPopup("New Script Popup");
-		//	}
-
-		//	// Popup for entering new scene name
-		//	static char newScriptName[128] = ""; // buffer for scene name input
-		//	if (ImGui::BeginPopup("New Script Popup")) {
-		//		middle::insertInputBlock(gameState, middle::InputBlockers::KEYBOARD_BLOCK);
-
-		//		ImGui::Text("Enter new initSystem name:");
-		//		ImGui::InputText("##newScriptName", newScriptName, IM_ARRAYSIZE(newScriptName));
-
-		//		const char* systemItems[] = { "SYSTEM", "COMPONENT" };
-		//		static int selectedSystemItem = 0;
-		//		ImGui::Combo("Component or System?", &selectedSystemItem, systemItems, IM_ARRAYSIZE(systemItems));
-
-		//		if (ImGui::Button("Add")) {
-		//			if (strlen(newScriptName) > 0) {
-		//				// Add the new scene to the editor
-		//				if (selectedSystemItem == 0) {
-		//					middle::queueAction(gameState, std::make_shared<middle::EditorActionNewSystem>(newScriptName));
-		//				}
-		//				else {
-		//					middle::queueAction(gameState, std::make_shared<middle::EditorActionNewComponent>(newScriptName));
-		//				}
-
-		//				// Clear buffer and close popup
-		//				newScriptName[0] = '\0';
-		//				ImGui::CloseCurrentPopup();
-		//			}
-		//		}
-		//		ImGui::SameLine();
-		//		if (ImGui::Button("Cancel")) {
-		//			newScriptName[0] = '\0';
-		//			ImGui::CloseCurrentPopup();
-		//		}
-
-		//		ImGui::EndPopup();
-		//	}
-
-		//	ImGui::End();
-
-
-		//	ImGui::End();
-
-		//	};
-
-		//middle::queueUi(gameState, oldUI);
+			if (midguiButton("Add")) {
+				if (newScriptName[0] != '\0') {
+					if (selectedSystemItem == 0) {
+						middle::queueAction(gameState, std::make_shared<middle::EditorActionNewSystem>(newScriptName));
+					}
+					else {
+						middle::queueAction(gameState, std::make_shared<middle::EditorActionNewComponent>(newScriptName));
+					}
+					newScriptName[0] = '\0';
+					midguiCloseCurrentPopup();
+				}
+			}
+			midguiSameLine();
+			if (midguiButton("Cancel")) {
+				newScriptName[0] = '\0';
+				midguiCloseCurrentPopup();
+			}
+			midguiEndPopup();
+		}
+		midguiEnd();
 	}
 
 	void gameEditorUi(middle::GameState* gameState) {
+		using namespace middleUI;
+		START_MIDGUI(gameState);
 
-		//auto ui = [gameState]() {
-		//	ImGui::Begin("Control");
-		//	if (ImGui::Button("Edit")) {
-		//		gameState->applicationMode = middle::ApplicationMode::EDITOR_MODE;
-		//	}
-		//	ImGui::End();
-		//	};
-
-		//middle::queueUi(gameState, ui);
+		midguiBegin("Control");
+		if (midguiButton("Edit")) {
+			gameState->middleState.applicationMode = middle::ApplicationMode::EDITOR_MODE;
+		}
+		midguiEnd();
 	}
 
 	void update(middle::GameState* gameState) override {
-
-
 		if (gameState->middleState.applicationMode == middle::ApplicationMode::EDITOR_MODE) {
 			editorUi(gameState);
 		}
@@ -304,7 +242,6 @@ public:
 			gameEditorUi(gameState);
 		}
 	}
-
 };
 
 static middle::SystemRegistrar<EditorUiSystem> reg("EditorUiSystem");

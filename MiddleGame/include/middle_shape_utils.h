@@ -23,6 +23,8 @@ namespace middle {
 	midMath::Vector3 getLocalScale(GameState* gameState, middle::Id id);
 	// set local scale
 	void setLocalScale(GameState* gameState, middle::Id id, const midMath::Vector3& targetScale);
+	// set global... scale
+	void setGlobalScale(GameState* gameState, middle::Id id, const midMath::Vector3& targetScale);
 	// loop the shape instances
 	int findHighestUsedIndex(GameState* gameState);
 	// find next usable ghost index
@@ -135,6 +137,8 @@ namespace middle {
 	void insertInputBlock(middle::GameState* gameState, middle::InputBlockers block);
 	// get Active camera pos
 	midPrimitive::Camera3D getActiveCam(middle::GameState* gameState);
+	// add next RenderObject
+	size_t pushNextRenderObject(middle::GameState* gameState);
 
 	void assertPos(const midMath::Vector3& pos);
 

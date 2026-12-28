@@ -4,7 +4,7 @@ namespace middleUI {
 
 	size_t UiBuilder::newImGuiCall(UiCallType type, size_t id)
 	{
-		UiCall call;
+		UiCall call{};
 		call.type = type;
 		call.id = id;
 		outputState->uiCalls.push_back(call);

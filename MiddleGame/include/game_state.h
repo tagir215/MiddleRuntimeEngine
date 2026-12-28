@@ -43,8 +43,10 @@ namespace middle {
 		virtual ~EditorActionContainer() = default;
 		virtual void execute(GameState* gameState) = 0;
 		virtual void undo(GameState* gameState) = 0;
+		virtual bool isDoable(GameState* gameState) {
+			return true;
+		}
 		std::vector < std::unique_ptr<EditorActionContainer>>actions;
-		bool cancelled = false;
 		// for debugging only
 		std::string callerSystem;
 	};
@@ -82,11 +84,25 @@ namespace middle {
 		float prevProgress = 0;
 		float duration = 0;
 		bool reverseMode = false;
+		std::vector<std::shared_ptr<Animation>>embeddedAnimations;
 		virtual void update(middle::GameState* gameState) = 0;
 		virtual void start(middle::GameState* gameState) = 0;
 		void setDuration(float duration);
 		void progressAnimation(middle::GameState* gameState);
 		virtual ~Animation() = default;
+
+		template<class T, class... Args>
+		void addChildAnimation(middle::GameState* gameState, Animation* bubbleAnimation, Args&&... args) {
+			auto animation = std::make_shared<T>(std::forward<Args>(args)...);
+			animation->start(gameState);
+			bubbleAnimation->embeddedAnimations.push_back(animation);
+		}
+
+		void playChildAnimations(middle::GameState* gameState) {
+			for (auto& animation : embeddedAnimations) {
+				animation->progressAnimation(gameState);
+			}
+		}
 	};
 
 	struct BubbleAlgebraState {
@@ -138,6 +154,7 @@ namespace middle {
 		MiddleOutputState middleState;
 		MouseState mouseState;
 		int resultUiCallIterIndex = 0;
+		int nextRenderObjectIndex = 0;
 		bool paused = false;
 		bool reset = false;
 		bool loaded = false;
@@ -150,13 +167,13 @@ namespace middle {
 		std::array<Id, MAX_SHAPE_COUNT>ids;
 		std::array<MiddleMan, MAX_SHAPE_COUNT>shapes;
 		// systems
-		std::unique_ptr<MiddleGameplaySystem>componentCacheSystem;
-		std::unordered_map<std::string, std::unique_ptr<MiddleGameplaySystem>> gameplaySystems;
-		std::unordered_map<std::string, std::unique_ptr<MiddleGameplaySystem>> gameplaySystemsPostFrame;
-		std::vector<std::unique_ptr<MiddleGameplaySystem>> engineSystemInitFrame;
-		std::vector<std::unique_ptr<MiddleGameplaySystem>> engineSystemsFrameStart;
-		std::vector<std::unique_ptr<MiddleGameplaySystem>> enginePostFrameSystems;
-		std::vector<std::unique_ptr<MiddleGameplaySystem>> engineRendererSystems;
+		std::shared_ptr<MiddleGameplaySystem>componentCacheSystem;
+		std::unordered_map<std::string, std::shared_ptr<MiddleGameplaySystem>> gameplaySystems;
+		std::unordered_map<std::string, std::shared_ptr<MiddleGameplaySystem>> gameplaySystemsPostFrame;
+		std::vector<std::shared_ptr<MiddleGameplaySystem>> engineSystemInitFrame;
+		std::vector<std::shared_ptr<MiddleGameplaySystem>> engineSystemsFrameStart;
+		std::vector<std::shared_ptr<MiddleGameplaySystem>> enginePostFrameSystems;
+		std::vector<std::shared_ptr<MiddleGameplaySystem>> engineRendererSystems;
 		std::vector<middle::Id>newShapeList;
 
 		std::array<midMath::Vector3, MAX_VERTEX_COUNT> vertexArray;

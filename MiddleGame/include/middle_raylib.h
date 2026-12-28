@@ -13,6 +13,7 @@
 #include "Renderer.cpp"
 #include "midconfig.h"
 
+
 #if defined(_DEBUG)
 static const char* DLL_PATH = "Debug/game.dll";
 static const char* TEMP_DLL_NAME = "Debug/game.load";
@@ -81,7 +82,7 @@ public:
 			float frametime = GetFrameTime();
 			UpdateGame(inputState, &outputState);
 
-			renderer::RendererSystem::update(outputState, &inputState, rayState.globalFont, rayState.shaders, rayState.textures, false);
+			renderer::RendererSystem::update(outputState, inputState, rayState.globalFont, rayState.shaders, rayState.textures, false);
 
 			if (outputState != nullptr && outputState->closeGame) {
 				break;

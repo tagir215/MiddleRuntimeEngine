@@ -1,5 +1,5 @@
 #scene
-s  Equlab
+s  equlab
 __q  0_0
 SystemReference
 s  EditorSystem
@@ -1395,7 +1395,7 @@ v
 GlobalTransform
 v  
 213.631897
--0.000000
+0.000000
 -159.689896
 v  
 1.000000
@@ -1412,3 +1412,36 @@ v
 1.000000
 1.000000
 1.000000
+__q  39_0
+LoopTag
+LoopSociety
+q  -1_0
+p  
+MouseSelectable
+MouseIntersectable
+MouseGrabbable
+GlobalTransform
+v  
+69.142708
+0.000000
+191.624054
+v  
+1.000000
+1.000000
+1.000000
+r  
+0.000000
+0.000000
+0.000000
+0.000000
+
+LocalScale
+v  
+1.000000
+1.000000
+1.000000
+LocalPosition
+v  
+69.142708
+0.000000
+191.624054

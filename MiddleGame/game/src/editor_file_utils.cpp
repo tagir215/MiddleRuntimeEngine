@@ -75,6 +75,7 @@ namespace middle {
 		while (gameState->undoQueue.size() > 0) {
 			gameState->undoQueue.pop();
 		}
+		// ???
 		if (gameState->bubbleAlgebraState.bubbleActions.size() > 0) {
 			gameState->bubbleAlgebraState.bubbleActions.clear();
 		}
@@ -564,8 +565,8 @@ namespace middle {
 
 	void newComponentFile(GameState* gameState, const std::string& componentName)
 	{
-		const std::string filenameHeader = std::string(middlePaths::COMPONENT_FOLDER) + "/" + componentName + ".h";
-		const std::string filenameSource = std::string(middlePaths::COMPONENT_FOLDER) + "/" + componentName + ".cpp";
+		const std::string filenameHeader = std::string(middlePaths::COMPONENT_FOLDER) + "/MidComp/" + componentName + ".h";
+		const std::string filenameSource = std::string(middlePaths::COMPONENT_FOLDER) + "/MidComp/" + componentName + ".cpp";
 		const std::string placeholder = "/*componentName*/";
 
 		generateFileFromTemplate(filenameHeader, std::string(middlePaths::COMPONENT_TEMPLATE_HEADER), componentName, placeholder);

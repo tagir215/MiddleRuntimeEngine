@@ -1363,6 +1363,9 @@ namespace bubble {
 	void queueBubbleAction(middle::GameState* gameState, middle::Id id, 
 		std::shared_ptr<bubbleAnimations::BubbleAnimation> animation)
 	{
+		if (!animation->action->isDoable(gameState)) {
+			return;
+		}
 		auto wrapper = std::make_shared<bubbleAnimations::BubbleAnimationWrapper>(animation);
 		middle::queueAction(gameState, wrapper);
 		gameState->bubbleAlgebraState.bubbleActions.push_back(wrapper);
@@ -1373,6 +1376,9 @@ namespace bubble {
 
 	void queueBubbleAction(middle::GameState* gameState, middle::Id id, std::shared_ptr<bubbleActions::BubbleAction> action)
 	{
+		if (!action->isDoable(gameState)) {
+			return;
+		}
 		middle::queueAction(gameState, action);
 		gameState->bubbleAlgebraState.bubbleActions.push_back(action);
 		auto notifyAction = std::make_shared<bubbleActions::NotifyModificationAction>(action);
@@ -1381,6 +1387,9 @@ namespace bubble {
 
 
 	void queueEqulabAction(middle::GameState* gameState, middle::Id id, std::shared_ptr<middle::EditorActionContainer>container) {
+		if (!container->isDoable(gameState)) {
+			return;
+		}
 		middle::queueAction(gameState, container);
 		gameState->bubbleAlgebraState.bubbleActions.push_back(container);
 	}

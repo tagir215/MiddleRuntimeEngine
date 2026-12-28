@@ -8,6 +8,7 @@
 #include "bubble_paths.h"
 #include "profiler_helpers.h"
 #include "midconfig.h"
+#include "abstract_ui.h"
 
 namespace middle{
 
@@ -22,6 +23,7 @@ namespace middle{
 		auto& mouseState = gameState->mouseState;
 		int cameraPosX = inputState.screenWidth / 2;
 		int cameraPosY = inputState.screenHeight / 2;
+		gameState->middleState.activeCamera.fovy = inputState.cameraFOVY;
 
 		midMath::Matrix scalorM = midMath::MatrixScale(1, -1, 1);
 		midMath::Matrix translatorM = midMath::MatrixTranslate(0, inputState.screenHeight, 0);
@@ -34,7 +36,7 @@ namespace middle{
 		int relativeX = mouseState.mousePos.x - cameraPosX;
 		int relativeY = mouseState.mousePos.y - cameraPosY;
 		mouseState.mouseNormalizedPos.x = (float)relativeX / (float)cameraPosX;
-		mouseState.mouseNormalizedPos.y = (float)relativeY / (float)cameraPosX;
+		mouseState.mouseNormalizedPos.y = (float)relativeY / (float)cameraPosY;
 		gameState->aspectRatio = inputState.screenWidth / inputState.screenHeight;
 		float angle = gameState->middleState.activeCamera.fovy * (PI / 180)  * 0.5f;
 
@@ -46,7 +48,7 @@ namespace middle{
 		// }
 
 		float nearPlanePos2dX = nearAxisX * mouseState.mouseNormalizedPos.x;
-		float nearPlanePos2dY = nearAxisX * mouseState.mouseNormalizedPos.y;
+		float nearPlanePos2dY = nearAxisY * mouseState.mouseNormalizedPos.y;
 
 		auto& camera = gameState->middleState.activeCamera;
 		midMath::Vector3 cameraDir = Vector3Normalize(camera.target - camera.position);
@@ -56,8 +58,8 @@ namespace middle{
 			+ cameraDir * gameState->middleInputState.nearPlaneDistance
 			+ cameraRight * nearPlanePos2dX
 			+ cameraUp * nearPlanePos2dY;
-		midMath::Vector3 mouseDir = midMath::Vector3Normalize(mouseState.mouseNearPlanePos - gameState->middleState.activeCamera.position);
 		mouseState.mouseNearPlanePos = { nearPlanePos.x, nearPlanePos.y, nearPlanePos.z };
+		midMath::Vector3 mouseDir = midMath::Vector3Normalize(mouseState.mouseNearPlanePos - gameState->middleState.activeCamera.position);
 		mouseState.mouseDir = { mouseDir.x, mouseDir.y, mouseDir.z };
 
 		midMath::Vector3 xzPlanePos = { 0,0,0 };
@@ -66,12 +68,13 @@ namespace middle{
 		midMath::Vector3 nextXZ_PlanePos = midMath::RayCastLinePlane(xzPlanePos, xzPlaneNormal, mouseState.mouseNearPlanePos, mouseState.mouseDir);
 		mouseState.mouseXZ_PlanePos = nextXZ_PlanePos;
 		mouseState.mouseXZ_PlaneVelocity = (nextXZ_PlanePos - previousXZ_PlanePos) / inputState.frameTime;
+
 	}
 
-	void sortSystems(std::vector<std::unique_ptr<middle::MiddleGameplaySystem>>& systems) {
-		std::vector<std::unique_ptr<middle::MiddleGameplaySystem>>tempVec;
+	void sortSystems(std::vector<std::shared_ptr<middle::MiddleGameplaySystem>>& systems) {
+		std::vector<std::shared_ptr<middle::MiddleGameplaySystem>>tempVec;
 		for (auto& s : systems) {
-			tempVec.push_back(std::move(s));
+			tempVec.push_back(s);
 		}
 		systems.clear();
 		for (int i = 0; i <= middle::updatePriorityMax; ++i) {
@@ -104,25 +107,25 @@ namespace middle{
 			sysptr->init(gameState);
 
 			if (sysptr->systemUpdateType == SystemUpdateType::CACHE) {
-				gameState->componentCacheSystem = std::move(sysptr);
+				gameState->componentCacheSystem = sysptr;
 			}
 			else if (sysptr->systemUpdateType == SystemUpdateType::INITFRAME) {
-				gameState->engineSystemInitFrame.push_back(std::move(sysptr));
+				gameState->engineSystemInitFrame.push_back(sysptr);
 			}
 			else if (sysptr->systemUpdateType == SystemUpdateType::PREFRAME) {
-				gameState->engineSystemsFrameStart.push_back(std::move(sysptr));
+				gameState->engineSystemsFrameStart.push_back(sysptr);
 			}
 			else if (sysptr->systemUpdateType == SystemUpdateType::GAMEPLAY_MIDFRAME) {
-				gameState->gameplaySystems[name] = std::move(sysptr);
+				gameState->gameplaySystems[name] = sysptr;
 			}
 			else if (sysptr->systemUpdateType == SystemUpdateType::GAMEPLAY_POSTFRAME) {
-				gameState->gameplaySystemsPostFrame[name] = std::move(sysptr);
+				gameState->gameplaySystemsPostFrame[name] = sysptr;
 			}
 			else if (sysptr->systemUpdateType == SystemUpdateType::POSTFRAME) {
-				gameState->enginePostFrameSystems.push_back(std::move(sysptr));
+				gameState->enginePostFrameSystems.push_back(sysptr);
 			}
 			else if (sysptr->systemUpdateType == SystemUpdateType::RENDERING) {
-				gameState->engineRendererSystems.push_back(std::move(sysptr));
+				gameState->engineRendererSystems.push_back(sysptr);
 			}
 
 		}
@@ -135,7 +138,7 @@ namespace middle{
 		gameState->systemsRegistered = true;
 	}
 
-	void updateSystems(GameState* gameState, const std::vector<std::unique_ptr<MiddleGameplaySystem>>& systems) {
+	void updateSystems(GameState* gameState, const std::vector<std::shared_ptr<MiddleGameplaySystem>>& systems) {
 		for (auto& system : systems) {
 			if (gameState->middleState.applicationMode == ApplicationMode::GAME_MODE
 				&& system->systemModeType == SystemModeType::EDITOR) {
@@ -193,7 +196,7 @@ namespace middle{
 		}
 	}
 
-	void updateGameplaySystems(middle::GameState* gameState, std::unordered_map<std::string, std::unique_ptr<MiddleGameplaySystem>>& systemMap) {
+	void updateGameplaySystems(middle::GameState* gameState, std::unordered_map<std::string, std::shared_ptr<MiddleGameplaySystem>>& systemMap) {
 		auto sysRefIt = cache->begin<components::SystemReference>();
 		for (middle::Id id : cache->relevantIdVector) {
 			auto sysRef = *sysRefIt;
@@ -301,6 +304,8 @@ extern "C" {
 
 		if (inputState.closeGame) {
 			closeGame(gameState.get());
+			gameState.reset();
+			gameStateInitialized = false;
 			return;
 		}
 
@@ -326,10 +331,12 @@ extern "C" {
 		{
 			// CLEAR RENDERDATA / UIs 
 			gameState->middleState.renderData.clear();
+			gameState->middleState.newRenderData.activeIndexes.clear();
 			gameState->debugInfo.clear();
 			gameState->middleState.uiSetups.clear();
 			gameState->middleState.uiCalls.clear();
 			gameState->resultUiCallIterIndex = -1;
+			gameState->nextRenderObjectIndex = 0;
 
 			updateMouseStuff(gameState.get());
 
@@ -352,6 +359,8 @@ extern "C" {
 void closeGame(middle::GameState* gameState)
 {
 	saveEditorState(gameState);
+	resetScene(gameState);
+	cacheUpdate(gameState);
 }
 
 
