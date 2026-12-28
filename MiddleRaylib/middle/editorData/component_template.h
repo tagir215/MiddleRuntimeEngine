@@ -13,4 +13,17 @@ namespace components {
 #undef X
 		}
 	};
+
+	struct /*componentName*/ {
+
+	};
+
+	template<typename V>
+	void reflect/*componentName*/(middle::MiddleMan& shape, V& v) {
+        auto comp = middle::getComponent</*componentName*/>(shape);
+        #define X(f) v(#f, comp->f);
+            /*COMPONENTNAME*/(X)
+        #undef X
+	}
+
 }

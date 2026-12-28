@@ -1445,3 +1445,36 @@ v
 69.142708
 0.000000
 191.624054
+__q  40_0
+LoopTag
+LoopSociety
+q  -1_0
+p  
+MouseSelectable
+MouseIntersectable
+MouseGrabbable
+GlobalTransform
+v  
+-0.414214
+0.000008
+26.164492
+v  
+1.000000
+1.000000
+1.000000
+r  
+0.000000
+0.000000
+0.000000
+0.000000
+
+LocalScale
+v  
+1.000000
+1.000000
+1.000000
+LocalPosition
+v  
+-0.414214
+0.000008
+26.164492
